@@ -70,7 +70,7 @@ jobs:
       
       - name: Analyze dependencies and conflicts
         id: analyze
-        uses: mvkaran/copilot-cli@v1
+        uses: mvkaran/gh-copilot@v1
         with:
           github-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |

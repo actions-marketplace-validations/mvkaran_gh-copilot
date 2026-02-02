@@ -1,7 +1,7 @@
 {
-  "name": "copilot-cli",
+  "name": "gh-copilot",
   "version": "1.0.0",
-  "description": "Copilot CLI GitHub Action",
+  "description": "GitHub Copilot Action - Use Copilot in GitHub Actions via the official SDK",
   "main": "dist/index.js",
   "scripts": {
     "build": "ncc build src/index.ts -o dist --source-map --license licenses.txt",
@@ -16,7 +16,7 @@
     "copilot",
     "ai"
   ],
-  "author": "",
+  "author": "mvkaran",
   "license": "MIT",
   "dependencies": {
     "@actions/core": "^2.0.2",

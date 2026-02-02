@@ -1,16 +1,17 @@
-# GitHub Copilot CLI Action
+# GitHub Copilot Action
 
-A reusable GitHub Action that enables you to use GitHub Copilot for various tasks in your workflows. This action provides flexible prompt handling, model selection, output format validation, and seamless integration with GitHub resources via the MCP server.
+A reusable GitHub Action that enables you to use GitHub Copilot in your CI/CD workflows. Powered by the GitHub Copilot SDK, this action provides flexible prompt handling, model selection, structured output validation, and seamless integration with GitHub resources via the Model Context Protocol (MCP).
 
 ## Features
 
+- **SDK-Powered**: Built on the official GitHub Copilot SDK for reliable AI integration in GitHub Actions
+- **Automatic Setup**: Automatically installs and configures the Copilot CLI required by the SDK
 - **Flexible Prompts**: Specify prompts as inline text or from files with full GitHub Actions expression interpolation support
 - **Model Selection**: Choose specific Copilot models for your tasks
 - **Structured Output**: Use output-schema to specify exact JSON/YAML/Markdown structure for reliable, parseable responses
 - **Output Format Validation**: Validate responses in JSON, YAML, Markdown, or plain text with automatic syntax checking
-- **CLI Version Management**: Install and use specific versions of the Copilot CLI
 - **Token Validation**: Verify GitHub token validity and Copilot access before execution
-- **GitHub MCP Integration**: Access GitHub resources (repos, issues, PRs, etc.) using the remote GitHub MCP server
+- **GitHub MCP Integration**: Access GitHub resources (repos, issues, PRs, etc.) using the Model Context Protocol
 - **Output Persistence**: Save responses to files for downstream workflow steps
 
 ## Usage
@@ -19,7 +20,7 @@ A reusable GitHub Action that enables you to use GitHub Copilot for various task
 
 ```yaml
 - name: Ask Copilot
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
     prompt: "Explain what this repository does in 3 sentences"
@@ -30,7 +31,7 @@ A reusable GitHub Action that enables you to use GitHub Copilot for various task
 
 ```yaml
 - name: Generate Documentation
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
     prompt-file: .github/prompts/generate-docs.txt
@@ -42,7 +43,7 @@ A reusable GitHub Action that enables you to use GitHub Copilot for various task
 
 ```yaml
 - name: Analyze Issue
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   id: analyze
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
@@ -68,7 +69,7 @@ The `output-schema` parameter ensures Copilot returns data in your exact require
 
 ```yaml
 - name: Triage Issue
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: |
@@ -88,7 +89,7 @@ The `output-schema` parameter ensures Copilot returns data in your exact require
 
 ```yaml
 - name: Review Pull Request
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
     prompt: |
@@ -105,7 +106,7 @@ The `output-schema` parameter ensures Copilot returns data in your exact require
 
 ```yaml
 - name: Generate Code
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
     prompt: "Create a TypeScript function to validate email addresses"
@@ -138,14 +139,13 @@ jobs:
           git diff origin/${{ github.base_ref }}...HEAD > pr-diff.txt
       
       - name: AI Review
-        uses: mvkaran/copilot-cli@v1
+        uses: mvkaran/gh-copilot@v1
         id: review
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           prompt-file: .github/prompts/review-template.txt
           output-format: markdown
           output-file: review.md
-          cli-version: latest
       
       - name: Post Review Comment
         if: steps.review.outputs.validation-status == 'valid'
@@ -173,7 +173,6 @@ jobs:
 | `output-format` | No | `text` | Expected output format: `text`, `json`, `yaml`, or `markdown` |
 | `output-schema` | No | - | Schema or structure specification for the output. For JSON, provide the expected JSON structure. For YAML, provide the expected YAML structure. This will be included in the prompt to guide Copilot and ensure structured responses |
 | `output-file` | No | - | Path to save the Copilot response to a file |
-| `cli-version` | No | `latest` | Version of the Copilot CLI to install (e.g., `1.0.0`, `latest`) |
 | `system-prompt` | No | - | Additional system prompt to provide context. Combined with default system prompt |
 
 \* Either `prompt` or `prompt-file` must be provided (but not both)
@@ -298,7 +297,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ### 1. Issue Triage and Labeling
 
 ```yaml
-- uses: mvkaran/copilot-cli@v1
+- uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Analyze this issue and suggest appropriate labels and priority"
@@ -314,7 +313,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ### 2. Issue Discussion Summarizer
 
 ```yaml
-- uses: mvkaran/copilot-cli@v1
+- uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Summarize this lengthy issue discussion into a TLDR"
@@ -335,7 +334,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ### 3. CODEOWNERS Suggester
 
 ```yaml
-- uses: mvkaran/copilot-cli@v1
+- uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Analyze new files in this PR and suggest CODEOWNERS entries"
@@ -355,7 +354,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ### 4. PR Dependency Analyzer
 
 ```yaml
-- uses: mvkaran/copilot-cli@v1
+- uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Identify dependencies and conflicts for this PR"
@@ -371,7 +370,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ### 5. Release Notes Generator
 
 ```yaml
-- uses: mvkaran/copilot-cli@v1
+- uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
     prompt: "Generate release notes from the commits since the last release"
@@ -379,10 +378,10 @@ The MCP server is configured automatically - you don't need any additional setup
     output-file: RELEASE_NOTES.md
 ```
 
-### 4. Configuration File Generator
+### 6. Configuration File Generator
 
 ```yaml
-- uses: mvkaran/copilot-cli@v1
+- uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
     prompt: "Create a GitHub Actions workflow for CI/CD with tests and deployment"
@@ -399,10 +398,6 @@ Ensure your token has Copilot access. The `GITHUB_TOKEN` provided by GitHub Acti
 ### Output Validation Fails
 
 Check that your prompt clearly specifies the expected format. Use the `system-prompt` input to provide additional formatting instructions.
-
-### CLI Installation Issues
-
-Specify a specific `cli-version` instead of `latest` if you encounter installation problems.
 
 ## License
 

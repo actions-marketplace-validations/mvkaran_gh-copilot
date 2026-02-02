@@ -42,7 +42,7 @@ jobs:
       
       - name: Generate TLDR summary
         id: tldr
-        uses: mvkaran/copilot-cli@v1
+        uses: mvkaran/gh-copilot@v1
         with:
           github-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |

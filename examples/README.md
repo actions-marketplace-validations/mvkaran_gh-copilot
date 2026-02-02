@@ -167,7 +167,7 @@ This ensures Copilot returns data in the exact format you need, making parsing a
 ```yaml
 - name: Analyze content
   id: analyze
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Analyze this content..."
@@ -187,7 +187,7 @@ This ensures Copilot returns data in the exact format you need, making parsing a
 #### Pattern 2: Markdown with Structure
 
 ```yaml
-- uses: mvkaran/copilot-cli@v1
+- uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Generate documentation..."
@@ -207,7 +207,7 @@ This ensures Copilot returns data in the exact format you need, making parsing a
 ```yaml
 - name: AI Task
   id: ai
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "..."

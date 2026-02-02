@@ -1,5 +1,5 @@
-name: 'GitHub Copilot CLI Action'
-description: 'Use GitHub Copilot for various tasks in your workflows with flexible prompts and output formats'
+name: 'GitHub Copilot Action'
+description: 'Use GitHub Copilot in your workflows via the official Copilot SDK with flexible prompts and structured outputs'
 author: 'GitHub'
 
 branding:
@@ -40,11 +40,6 @@ inputs:
     description: 'Path to save the Copilot response to a file'
     required: false
   
-  cli-version:
-    description: 'Version of the Copilot CLI to install (e.g., 1.0.0, latest)'
-    required: false
-    default: 'latest'
-  
   system-prompt:
     description: 'Additional system prompt to provide context to Copilot. Will be combined with the default system prompt'
     required: false
@@ -60,5 +55,5 @@ outputs:
     description: 'Any validation errors encountered during format validation'
 
 runs:
-  using: 'node20'
+  using: 'node24'
   main: 'dist/index.js'

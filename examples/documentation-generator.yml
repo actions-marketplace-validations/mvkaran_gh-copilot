@@ -22,7 +22,7 @@ jobs:
       
       - name: Generate API documentation
         id: api-docs
-        uses: mvkaran/copilot-cli@v1
+        uses: mvkaran/gh-copilot@v1
         with:
           github-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
@@ -42,7 +42,7 @@ jobs:
       
       - name: Generate architecture documentation
         id: arch-docs
-        uses: mvkaran/copilot-cli@v1
+        uses: mvkaran/gh-copilot@v1
         with:
           github-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
@@ -62,7 +62,7 @@ jobs:
       
       - name: Generate contributing guide
         id: contrib-docs
-        uses: mvkaran/copilot-cli@v1
+        uses: mvkaran/gh-copilot@v1
         with:
           github-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |

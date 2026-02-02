@@ -6,6 +6,13 @@ import * as path from 'path';
 import * as os from 'os';
 
 /**
+ * Installs and manages the GitHub Copilot CLI.
+ * 
+ * The Copilot SDK requires the Copilot CLI to be installed and running in server mode.
+ * This module handles the automatic installation and configuration of the CLI.
+ */
+
+/**
  * Interface for CLI installation and management operations
  */
 export interface CLIInstaller {

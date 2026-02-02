@@ -1,6 +1,6 @@
-# Copilot Instructions for copilot-cli
+# Copilot Instructions for gh-copilot
 
-This repository is a **GitHub Action** that enables using GitHub Copilot within CI/CD workflows, providing flexible prompts, structured outputs, and repository context via MCP.
+This repository is a **GitHub Action** that enables using GitHub Copilot within CI/CD workflows via the official GitHub Copilot SDK. It provides flexible prompts, structured outputs, and repository context via the Model Context Protocol (MCP).
 
 ## 🏗 Architecture & Core Components
 
@@ -19,7 +19,7 @@ This repository is a **GitHub Action** that enables using GitHub Copilot within 
 - **Output Validator** ([`src/utils/output-validator.ts`](src/utils/output-validator.ts)): 
   - Validates JSON/YAML/Markdown against schemas.
   - Returns `validation-status` and `validation-errors` to action outputs.
-- **CLI Installer** ([`src/utils/cli-installer.ts`](src/utils/cli-installer.ts)): Manages the `github-copilot-cli` binary version and installation.
+- **CLI Installer** ([`src/utils/cli-installer.ts`](src/utils/cli-installer.ts)): Installs and configures the Copilot CLI, which is required by the SDK for operation. The SDK communicates with the CLI in server mode.
 - **Token Validator** ([`src/utils/token-validator.ts`](src/utils/token-validator.ts)): Pre-validates GitHub tokens before SDK initialization to ensure fail-fast behavior.
 
 ## 🛠 Development Standards
@@ -30,14 +30,14 @@ This repository is a **GitHub Action** that enables using GitHub Copilot within 
 - **CI**: `.github/workflows/test.yml` covers end-to-end scenarios (inline/file prompts, JSON validation, model selection).
 
 ### Security & Quality Guidelines
-- **Input Validation**: Use regex for version validation to prevent command injection.
+- **Input Validation**: Validate all user inputs to prevent injection attacks.
 - **Secrets**: Never log tokens. Use `core.setSecret` if handling raw sensitive data (though the SDK handles this mostly).
 - **Updates**: When adding inputs to `action.yml`, ensure corresponding parsing logic exists in `src/index.ts`.
 - **Type Safety**: Strictly adhere to TypeScript types; avoid `any`.
 
 ### Known Limitations
-- **Node Version**: The Action runs on Node 20 (standard for Actions), but Copilot SDK prefers Node 22+. Warnings are expected but functionality is preserved.
-- **Vulnerabilities**: Transitive dependencies (e.g., `undici`) may show low-severity alerts; these are generally non-exploitable in this CLI context but should be monitored.
+- **Node Version**: The Action runs on Node 24, satisfying the Copilot SDK requirement for Node 22+.
+- **Vulnerabilities**: Transitive dependencies (e.g., `undici`) may show low-severity alerts; these are generally non-exploitable in this context but should be monitored.
 
 ## 🧩 Integration Patterns
 
@@ -54,5 +54,5 @@ This repository is a **GitHub Action** that enables using GitHub Copilot within 
 1. **Mocking**: Heavily mock `@actions/core`, `@actions/github`, and `@github/copilot-sdk` in unit tests (`__tests__/`). Do not attempt real API calls in unit tests.
 2. **Path Handling**: Use `path.resolve` for file inputs to ensure cross-platform compatibility.
 3. **Error Handling**: Wrap `run()` logic in `try/catch` and use `core.setFailed()` to surface errors to the GitHub Actions UI.
-4. **Refactoring**: If refactoring `src/index.ts`, ensure the step sequence (Token -> CLI -> MCP -> Session) remains intact as order matters for environment setup.
+4. **Refactoring**: If refactoring `src/index.ts`, ensure the step sequence (Token -> CLI Install -> MCP -> Session) remains intact as order matters for environment setup. The CLI must be installed before creating the SDK session.
 5. **Output Schema**: When editing `src/utils/output-validator.ts`, ensure parsers are robust against LLM "chatty" intros (e.g., "Here is the JSON..."). The validator should extract the structured content.

@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository now contains a fully functional GitHub Action that enables users to leverage GitHub Copilot for various tasks in their CI/CD workflows.
+This repository contains a GitHub Action that enables users to leverage GitHub Copilot in their CI/CD workflows. Built on the official GitHub Copilot SDK, this action provides a seamless way to integrate AI capabilities into automated workflows. The action automatically installs and configures the Copilot CLI, which the SDK requires for operation.
 
 ## Requirements Met
 
@@ -25,11 +25,11 @@ All requirements from the problem statement have been successfully implemented:
 - Returns `validation-status` and `validation-errors` as outputs
 - Validates before returning results
 
-### ✅ 4. CLI Version Management
-- `cli-version` input parameter (default: `latest`)
-- Automatic installation via npm
-- Version format validation to prevent security issues
-- Verification that CLI is running before use
+### ✅ 4. CLI Installation & Management
+- Automatically installs the latest version of Copilot CLI
+- Required by the Copilot SDK for operation
+- Transparent to users - handled automatically
+- No configuration needed
 
 ### ✅ 5. Token Validation
 - Validates GitHub token using GitHub API
@@ -50,7 +50,7 @@ All requirements from the problem statement have been successfully implemented:
 ## Project Structure
 
 ```
-copilot-cli/
+gh-copilot/
 ├── .github/
 │   ├── prompts/                    # Example prompt files
 │   │   ├── generate-docs.txt
@@ -59,14 +59,17 @@ copilot-cli/
 │       └── test.yml                # Test workflow
 ├── examples/                       # Real-world workflow examples
 │   ├── README.md
-│   ├── code-review.yml
+│   ├── codeowners-suggester.yml
 │   ├── documentation-generator.yml
+│   ├── issue-tldr.yml
+│   ├── issue-triage.yml
+│   ├── pr-dependency-analyzer.yml
 │   ├── release-notes.yml
 │   └── test-generation.yml
 ├── src/
 │   ├── index.ts                    # Main action logic
 │   └── utils/
-│       ├── cli-installer.ts        # CLI version management
+│       ├── cli-installer.ts        # CLI installer (legacy support)
 │       ├── mcp-configurator.ts     # MCP server setup
 │       ├── output-validator.ts     # Format validation
 │       ├── prompt-processor.ts     # Prompt handling
@@ -81,10 +84,13 @@ copilot-cli/
 ├── tsconfig.json                   # TypeScript config
 └── README.md                       # Comprehensive documentation
 
-Total: 24 files
-```
-
 ## Key Features
+
+### SDK Integration
+- ✅ Built on official GitHub Copilot SDK
+- ✅ Automatic CLI installation and configuration (required by SDK)
+- ✅ Native Node.js implementation
+- ✅ Reliable and maintained by GitHub
 
 ### Security
 - ✅ Input validation to prevent command injection
@@ -136,7 +142,7 @@ Total: 24 files
 
 ```yaml
 - name: Ask Copilot
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
     prompt: "Explain what this repository does"
@@ -148,7 +154,7 @@ Total: 24 files
 ```yaml
 - name: Generate JSON Report
   id: report
-  uses: mvkaran/copilot-cli@v1
+  uses: mvkaran/gh-copilot@v1
   with:
     github-token: ${{ secrets.COPILOT_TOKEN }}
     prompt-file: .github/prompts/analysis.txt
@@ -184,9 +190,8 @@ A comprehensive test workflow is provided in `.github/workflows/test.yml` that t
 
 ## Known Limitations
 
-1. **Node Version**: Copilot SDK requires Node.js 22+, but action uses Node 20
-   - Works with warnings due to GitHub Actions using Node 20
-   - Future-proof for when Actions supports Node 22
+1. **Node Version**: Copilot SDK requires Node.js 22+, and action uses Node 24
+   - Fully compatible with Copilot SDK requirements
    
 2. **Manual Testing**: Full end-to-end testing requires Copilot access
    - Architecture and code reviewed
@@ -208,11 +213,12 @@ To use this action:
 
 ## Conclusion
 
-This implementation successfully addresses all requirements from the problem statement:
+This implementation successfully provides a GitHub Action for using Copilot in CI/CD workflows:
+- ✅ Built on official GitHub Copilot SDK
+- ✅ Automatic CLI installation (required by SDK)
 - ✅ Flexible prompts (text/file with interpolation)
 - ✅ Model selection
 - ✅ Output format validation
-- ✅ CLI version management
 - ✅ Token validation
 - ✅ MCP server integration
 
