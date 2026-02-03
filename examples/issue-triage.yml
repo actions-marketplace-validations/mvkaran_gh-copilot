@@ -1,5 +1,6 @@
-name: AI Issue Triage
+name: GitHub Copilot Issue Triage
 
+# Trigger: Automatically run when new issues are opened
 on:
   issues:
     types: [opened]
@@ -8,24 +9,28 @@ jobs:
   triage-issue:
     runs-on: ubuntu-latest
     permissions:
-      issues: write
-      contents: read
+      issues: write    # Required to add labels to issues
+      contents: read   # Required to access repository context
     
     steps:
+      # Checkout the repository to analyze codebase structure (for component labels)
       - name: Checkout code
         uses: actions/checkout@v4
       
+      # === COPILOT STEP: Analyze Issue and Suggest Labels ===
+      # Uses GitHub Copilot to intelligently categorize the issue
       - name: Analyze and triage issue
         id: triage
         uses: mvkaran/gh-copilot@v1
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
+          # Use toJSON() to safely handle multiline content and special characters
           prompt: |
             Analyze this GitHub issue and determine appropriate labels and priority:
             
-            Title: ${{ github.event.issue.title }}
-            Body: ${{ github.event.issue.body }}
-            Author: ${{ github.event.issue.user.login }}
+            Title: ${{ toJSON(github.event.issue.title) }}
+            Body: ${{ toJSON(github.event.issue.body) }}
+            Author: ${{ toJSON(github.event.issue.user.login) }}
             
             Based on the content, suggest:
             1. Type labels (bug, feature, documentation, question, etc.)
@@ -38,7 +43,9 @@ jobs:
             - Urgency indicators
             - Technical complexity
             - User impact
+          # Request JSON output for structured data that we can parse
           output-format: json
+          # Define the exact structure we expect from Copilot
           output-schema: |
             {
               "labels": ["string array of label names"],
@@ -52,6 +59,7 @@ jobs:
             Base your suggestions on common GitHub repository practices.
             Be conservative with priority assignments - only mark as high if truly urgent.
       
+      # Parse the JSON response from Copilot and extract values
       - name: Parse triage results
         if: steps.triage.outputs.validation-status == 'valid'
         id: parse
@@ -72,6 +80,7 @@ jobs:
           echo "$REASONING" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
       
+      # Apply the suggested labels to the issue using GitHub API
       - name: Add labels to issue
         if: steps.parse.outputs.labels != ''
         uses: actions/github-script@v7
@@ -110,7 +119,7 @@ jobs:
               comment += 'Please provide more details to help us better understand and address this issue.\n\n';
             }
             
-            comment += '---\n*This issue was automatically triaged by AI. Labels may be adjusted by maintainers.*';
+            comment += '---\n*This issue was automatically triaged by GitHub Copilot. Labels may be adjusted by maintainers.*';
             
             await github.rest.issues.createComment({
               owner: context.repo.owner,

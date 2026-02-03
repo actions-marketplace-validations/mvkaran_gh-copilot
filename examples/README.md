@@ -32,16 +32,18 @@ Summarizes lengthy issue discussions into a concise TLDR that gets added to the 
 
 **Features:**
 - Triggers on comment with `/generate-tldr` command (requires 10+ comments)
-- Fetches all issue comments via GitHub API
+- Uses GitHub MCP to fetch issue details and comments directly
 - Generates comprehensive structured summary
 - Updates issue body with TLDR section (preserves original content)
 - Uses markdown output with specific structure schema
+- Provides feedback via emoji reactions (👀 for processing, 👍 for success, 😕 for errors)
 
 **What it demonstrates:**
+- Using GitHub MCP to access repository context
+- Letting the AI fetch only necessary data
 - Using `output-schema` for markdown structure
-- Processing large amounts of text (multiple comments)
-- Dynamic content aggregation from GitHub API
 - Updating issue bodies programmatically
+- User-friendly feedback with reactions instead of comments
 
 **Usage:**
 Comment `/generate-tldr` on any issue with more than 10 comments.
@@ -98,8 +100,11 @@ Analyzes pull requests to identify dependencies, conflicts, and related work acr
 - Assesses merge risk level
 - Provides actionable recommendations
 - Uses complex JSON schema with multiple relationship types
+- Uses GitHub MCP to intelligently search and discover related work
 
 **What it demonstrates:**
+- Using GitHub MCP for intelligent search and discovery
+- Letting AI explore and find relationships between PRs, issues, and code changes
 - Cross-referencing multiple GitHub resources
 - Complex relationship analysis
 - Risk assessment based on multiple factors

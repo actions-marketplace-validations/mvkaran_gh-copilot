@@ -1,5 +1,6 @@
 name: Generate Test Cases
 
+# Trigger: When source files change in a PR
 on:
   pull_request:
     types: [opened, synchronize]
@@ -15,6 +16,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
       
+      # Use tj-actions/changed-files to detect which files were modified
       - name: Get changed files
         id: changed
         uses: tj-actions/changed-files@v44
@@ -23,6 +25,8 @@ jobs:
             src/**/*.ts
             src/**/*.js
       
+      # === COPILOT STEP: Generate Test Case Suggestions ===
+      # Uses GitHub Copilot to suggest comprehensive test cases for modified files
       - name: Generate test suggestions
         if: steps.changed.outputs.any_changed == 'true'
         id: tests
@@ -58,12 +62,12 @@ jobs:
             }
           output-format: json
           output-file: test-suggestions.json
-          model: gpt-4
           system-prompt: |
             You are a testing expert specializing in TypeScript/JavaScript.
             Focus on practical, implementable test cases.
             Consider both happy paths and edge cases.
       
+      # Post test suggestions as a PR comment
       - name: Create test suggestions comment
         if: steps.tests.outputs.validation-status == 'valid'
         uses: actions/github-script@v7

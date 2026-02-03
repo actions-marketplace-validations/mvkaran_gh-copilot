@@ -5,6 +5,7 @@ on:
     branches:
       - main
     paths:
+      # Trigger only when source code changes, not when docs change
       - 'src/**'
       - '!docs/**'
 
@@ -12,19 +13,23 @@ jobs:
   generate-docs:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write  # Needed to commit generated docs back to the repo
     
     steps:
+      # Standard checkout to access source code
       - name: Checkout code
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       
+      # === COPILOT STEP 1: Generate API Documentation ===
+      # Uses GitHub Copilot to analyze source code and create comprehensive API docs
       - name: Generate API documentation
         id: api-docs
         uses: mvkaran/gh-copilot@v1
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
+          # Inline prompt with detailed requirements
           prompt: |
             Analyze the source code in the src/ directory and generate comprehensive API documentation.
             
@@ -36,10 +41,13 @@ jobs:
             - Configuration options
             
             Format as markdown suitable for a docs/ folder.
+          # Request markdown output for documentation
           output-format: markdown
+          # Automatically save the generated docs to a file
           output-file: docs/API.md
-          model: gpt-4
       
+      # === COPILOT STEP 2: Generate Architecture Documentation ===
+      # Creates high-level architecture overview with Mermaid diagrams
       - name: Generate architecture documentation
         id: arch-docs
         uses: mvkaran/gh-copilot@v1
@@ -57,9 +65,11 @@ jobs:
             
             Format as markdown with Mermaid diagrams.
           output-format: markdown
+          # Save to a separate architecture doc file
           output-file: docs/ARCHITECTURE.md
-          model: gpt-4
       
+      # === COPILOT STEP 3: Generate Contributing Guide ===
+      # Creates a project-specific contributor guide
       - name: Generate contributing guide
         id: contrib-docs
         uses: mvkaran/gh-copilot@v1
@@ -78,9 +88,10 @@ jobs:
             
             Be specific to this project's structure and tools.
           output-format: markdown
+          # Save to root-level CONTRIBUTING.md
           output-file: CONTRIBUTING.md
-          model: gpt-4
       
+      # Standard Git operation: commit and push the generated docs
       - name: Commit documentation
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"

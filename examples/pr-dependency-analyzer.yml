@@ -1,5 +1,6 @@
 name: PR Dependency Analyzer
 
+# Trigger: Run on PR open, update, or reopen
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -8,16 +9,18 @@ jobs:
   analyze-dependencies:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pull-requests: write
-      issues: read
+      contents: read         # Required to access repository code
+      pull-requests: write   # Required to add comments and labels
+      issues: read          # Required for MCP to search issues
     
     steps:
+      # Checkout with full history to analyze changes
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0  # Fetch all history for complete diff
       
+      # Extract PR changes into files for analysis
       - name: Get PR files and changes
         id: pr-changes
         run: |
@@ -32,54 +35,25 @@ jobs:
           # Get commit messages
           git log --oneline origin/${{ github.event.pull_request.base.ref }}..HEAD > commits.txt
       
-      - name: Search for related issues and PRs
-        id: search-related
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const fs = require('fs');
-            const changedFiles = fs.readFileSync('changed_files.txt', 'utf8');
-            
-            // Search for open issues that might be related
-            const { data: issues } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 100
-            });
-            
-            // Search for other open PRs
-            const { data: prs } = await github.rest.pulls.list({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 50
-            });
-            
-            // Filter out current PR
-            const otherPRs = prs.filter(pr => pr.number !== context.issue.number);
-            
-            fs.writeFileSync('related_issues.json', JSON.stringify(issues, null, 2));
-            fs.writeFileSync('other_prs.json', JSON.stringify(otherPRs, null, 2));
-            
-            return {
-              issue_count: issues.length,
-              pr_count: otherPRs.length
-            };
-      
+      # === COPILOT STEP: Analyze Dependencies with MCP ===
+      # Uses GitHub Copilot with MCP to intelligently search for related issues/PRs
+      # instead of pre-fetching all issues/PRs via API (more efficient and intelligent)
       - name: Analyze dependencies and conflicts
         id: analyze
         uses: mvkaran/gh-copilot@v1
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
+          # Enable MCP so Copilot can search for related issues and PRs
+          github-mcp-token: ${{ secrets.GITHUB_MCP_TOKEN }}
+          # Provide PR context and let Copilot use MCP to find relationships
           prompt: |
-            Analyze this pull request for dependencies, conflicts, and related work:
+            Analyze pull request #${{ github.event.pull_request.number }} in repository ${{ github.repository }} for dependencies, conflicts, and related work.
             
             PR DETAILS:
-            Title: ${{ github.event.pull_request.title }}
-            Description: ${{ github.event.pull_request.body }}
-            Author: ${{ github.event.pull_request.user.login }}
+            Title: ${{ toJSON(github.event.pull_request.title) }}
+            Description: ${{ toJSON(github.event.pull_request.body) }}
+            Author: ${{ toJSON(github.event.pull_request.user.login) }}
+            Base branch: ${{ github.event.pull_request.base.ref }}
             
             CHANGES:
             $(cat changed_files.txt)
@@ -90,18 +64,18 @@ jobs:
             DIFF STATS:
             $(cat diff_stats.txt)
             
-            OPEN ISSUES (showing key fields):
-            $(jq '.[] | {number, title, labels: [.labels[]?.name // empty]}' related_issues.json | head -100)
+            Use the GitHub MCP tools to:
+            1. Search for open issues that this PR might resolve (look for keywords in PR title, description, and commits)
+            2. Find other open PRs that modify the same or related files
+            3. Identify issues that should be completed before this PR can be merged
+            4. Detect work that depends on this PR being merged first
             
-            OTHER OPEN PRs:
-            $(jq '.[] | {number, title}' other_prs.json | head -50)
-            
-            Analyze and identify:
-            1. Issues that this PR might resolve (look for keywords like "fixes", "closes", "resolves" in commits/PR description)
-            2. Other PRs that touch the same files (potential conflicts)
-            3. Issues that should be completed before this PR
-            4. Issues that depend on this PR being merged first
-            5. Potential merge conflicts or integration concerns
+            Provide a comprehensive analysis of:
+            1. Issues that this PR resolves
+            2. Potential conflicts with other open PRs
+            3. Dependencies (what needs to be done first)
+            4. Blocking relationships (what this PR blocks)
+            5. Merge risk assessment
           output-format: json
           output-schema: |
             {
@@ -143,9 +117,10 @@ jobs:
             }
           system-prompt: |
             You are an expert at software project management and dependency analysis.
+            Use the GitHub MCP tools to intelligently search for related issues and PRs.
             Be thorough but practical in identifying dependencies.
             Only flag high-confidence relationships to avoid noise.
-            Consider both technical and logical dependencies.
+            Consider both technical dependencies (code/files) and logical dependencies (features/requirements).
       
       - name: Generate dependency report
         if: steps.analyze.outputs.validation-status == 'valid'
@@ -211,7 +186,7 @@ jobs:
             }
             
             comment += '---\n';
-            comment += '*This analysis was generated by AI. Please verify dependencies manually.*';
+            comment += '*This analysis was generated by GitHub Copilot using MCP to intelligently search for related issues and PRs. Please verify dependencies manually.*';
             
             await github.rest.issues.createComment({
               owner: context.repo.owner,

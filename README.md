@@ -323,6 +323,72 @@ This action automatically configures the GitHub MCP (Model Context Protocol) ser
 
 The MCP server is configured automatically - you don't need any additional setup.
 
+## Choosing Your Data Access Strategy
+
+When building workflows with this action, you have three primary methods to access GitHub data and repository context. Each has distinct use cases, benefits, and trade-offs.
+
+### Comparison Table
+
+| Method | When to Use | Pros | Cons | Common Use Cases |
+|--------|-------------|------|------|------------------|
+| **GitHub Actions Context**<br/>(`github.*`, `env.*`) | Static, workflow-scoped data that's available at runtime | ✅ No API calls needed<br/>✅ Instant access<br/>✅ No token/permission concerns<br/>✅ Simple syntax | ❌ Limited to current workflow context<br/>❌ Can't access historical data<br/>❌ Multiline values need escaping with `toJSON()` | • PR/Issue metadata (title, author, number)<br/>• Repository info (name, owner, branch)<br/>• Workflow trigger details<br/>• Event payloads |
+| **GitHub REST API**<br/>(via `actions/github-script`) | When you need specific data points or want full control over what's fetched | ✅ Precise control over what data to fetch<br/>✅ Can pre-process/filter data<br/>✅ Familiar API for developers<br/>✅ Good for small, specific queries | ❌ Requires separate workflow steps<br/>❌ More verbose (extra boilerplate)<br/>❌ Manual pagination management<br/>❌ Data needs to be serialized/passed between steps | • Fetching specific issue comments<br/>• Getting PR file diffs<br/>• Searching for specific labels<br/>• Pre-filtering large datasets<br/>• When you need exactly one data point |
+| **GitHub MCP**<br/>(via `github-mcp-token`) | When the AI needs flexible context or you're unsure what data it will need | ✅ AI decides what data to fetch<br/>✅ Handles pagination automatically<br/>✅ More natural/agentic workflow<br/>✅ Fewer workflow steps<br/>✅ Can fetch related data dynamically | ❌ Requires `github-mcp-token` input<br/>❌ Less control over what's fetched<br/>❌ May fetch more than needed<br/>❌ Debugging is less transparent | • Issue/PR summarization (TLDR)<br/>• Code review analysis<br/>• Dependency detection<br/>• Documentation generation<br/>• When AI needs to explore context |
+
+### Decision Guide
+
+**Use GitHub Actions Context when:**
+- You need basic metadata like PR number, author, title, or repository name
+- The data is already in the workflow event payload
+- You want zero latency and no API calls
+- Example: `${{ github.event.issue.title }}`, `${{ github.repository }}`
+
+**Use GitHub REST API when:**
+- You need a specific, well-defined piece of data
+- You want to pre-filter or transform data before sending to AI
+- You're working with small datasets that fit in workflow variables
+- You need precise control over API calls for performance/cost reasons
+- Example: Fetching only comments from a specific user, getting files changed in last 3 commits
+
+**Use GitHub MCP when:**
+- The AI needs to explore or discover relevant context
+- You're dealing with potentially large datasets (many comments, files, PRs)
+- You want the AI to make intelligent decisions about what data to fetch
+- You're building agentic/autonomous workflows where the AI determines its data needs
+- Example: Summarizing a 50+ comment issue thread, analyzing PR dependencies
+
+### Best Practices
+
+**Combine strategies for optimal results:**
+
+```yaml
+- name: Analyze PR
+  uses: mvkaran/gh-copilot@v1
+  with:
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
+    github-mcp-token: ${{ secrets.GITHUB_TOKEN }}  # Enable MCP for flexible context access
+    prompt: |
+      Analyze PR #${{ github.event.pull_request.number }}  # Use Actions context for basic metadata
+      in repository ${{ github.repository }}
+      by author ${{ toJSON(github.event.pull_request.user.login) }}  # Sanitize with toJSON()
+      
+      Use the GitHub MCP tools to:  # Let AI fetch detailed data
+      - Review the code changes
+      - Check related issues
+      - Analyze the discussion thread
+```
+
+**For multiline or special character data, always use `toJSON()`:**
+
+```yaml
+# ✅ Safe - handles newlines, quotes, special characters
+Title: ${{ toJSON(github.event.issue.title) }}
+Body: ${{ toJSON(github.event.issue.body) }}
+
+# ❌ Unsafe - may break with multiline content
+Body: ${{ github.event.issue.body }}
+```
+
 ## Requirements
 
 - GitHub Actions runner with Node.js 20+

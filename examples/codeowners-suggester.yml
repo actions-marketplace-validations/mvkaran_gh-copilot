@@ -1,5 +1,6 @@
 name: Suggest CODEOWNERS for New Files
 
+# Trigger: When PRs are opened or updated
 on:
   pull_request:
     types: [opened, synchronize]
@@ -8,10 +9,11 @@ jobs:
   suggest-codeowners:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pull-requests: write
+      contents: read        # Required to read CODEOWNERS and code
+      pull-requests: write  # Required to post suggestions
     
     steps:
+      # Checkout the PR branch to analyze new files
       - name: Checkout PR branch
         uses: actions/checkout@v4
         with:
@@ -70,12 +72,15 @@ jobs:
             echo "All files covered"
           fi
       
+      # === COPILOT STEP: Suggest CODEOWNERS Entries ===
+      # Uses GitHub Copilot to analyze new files and suggest appropriate owners
       - name: Analyze and suggest CODEOWNERS
         if: steps.check-coverage.outputs.has_uncovered == 'true'
         id: suggest
         uses: mvkaran/gh-copilot@v1
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
+          # Provide file context and existing CODEOWNERS patterns
           prompt: |
             Analyze these new files in a pull request and suggest appropriate code owners:
             
