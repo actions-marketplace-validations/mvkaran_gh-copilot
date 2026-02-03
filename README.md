@@ -39,7 +39,7 @@
 | 🔗 **SDK-Powered** | Built on the official [GitHub Copilot SDK](https://github.com/github/copilot-sdk) |
 | ⚡ **Automatic Setup** | Installs and configures Copilot CLI automatically |
 | 📝 **Flexible Prompts** | Inline text or file-based with GitHub Actions expression support |
-| 🧠 **Model Selection** | Choose specific Copilot models (GPT-4, Claude, etc.) |
+| 🧠 **Model Selection** | Choose specific Copilot models available in your Copilot subscription (GPT-5, Claude, etc.) |
 | 📊 **Structured Output** | Define exact JSON/YAML/Markdown schemas for reliable parsing |
 | ✅ **Format Validation** | Automatic syntax validation for JSON, YAML, Markdown |
 | 🌐 **GitHub MCP** | Access repos, issues, PRs via Model Context Protocol |
@@ -131,46 +131,60 @@ Use `output-schema` to get reliable, parseable responses:
 <summary>📄 Click to expand full workflow example</summary>
 
 ```yaml
-name: AI Code Review
+name: AI Issue Triage
 on:
-  pull_request:
-    types: [opened, synchronize]
+  issues:
+    types: [opened]
 
 jobs:
-  ai-review:
+  triage:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      issues: write
     steps:
-      - uses: actions/checkout@v4
-      
-      - name: Get PR Diff
-        id: diff
-        run: |
-          git diff origin/${{ github.base_ref }}...HEAD > pr-diff.txt
-      
-      - name: AI Review
+      - name: Analyze Issue
         uses: mvkaran/gh-copilot@v1
-        id: review
+        id: triage
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
           github-mcp-token: ${{ secrets.GITHUB_TOKEN }}
-          prompt-file: .github/prompts/review-template.txt
-          output-format: markdown
-          output-file: review.md
+          prompt: |
+            Analyze issue #${{ github.event.issue.number }}
+            Title: ${{ github.event.issue.title }}
+            Body: ${{ toJSON(github.event.issue.body) }}
+            
+            Determine the type, priority, and suggest labels.
+          output-format: json
+          output-schema: |
+            {
+              "type": "bug|feature|question|documentation",
+              "priority": "critical|high|medium|low",
+              "labels": ["array of suggested labels"],
+              "summary": "one-line summary",
+              "needs_more_info": true/false
+            }
       
-      - name: Post Review Comment
-        if: steps.review.outputs.validation-status == 'valid'
+      - name: Apply Labels
+        if: steps.triage.outputs.validation-status == 'valid'
         uses: actions/github-script@v7
         with:
           script: |
-            const fs = require('fs');
-            const review = fs.readFileSync('review.md', 'utf8');
+            const triage = JSON.parse(`${{ steps.triage.outputs.response }}`);
+            
+            // Add suggested labels
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              labels: triage.labels
+            });
+            
+            // Post triage summary as comment
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: review
+              body: `### 🤖 AI Triage Summary\n\n**Type:** ${triage.type}\n**Priority:** ${triage.priority}\n**Summary:** ${triage.summary}`
             });
 ```
 
@@ -185,20 +199,20 @@ jobs:
 | Input | Required | Default | Description |
 |:------|:--------:|:-------:|:------------|
 | `copilot-token` | ✅ | - | GitHub token with `Copilot Requests` permission |
-| `github-mcp-token` | ❌ | - | Token for MCP server (enables GitHub context access) |
-| `github-mcp-server-url` | ❌ | `https://api.githubcopilot.com/mcp/readonly` | MCP server URL |
-| `mcp-servers` | ❌ | - | Additional MCP servers (inline JSON) |
-| `mcp-servers-file` | ❌ | - | Path to MCP servers config file |
+| `github-mcp-token` | - | - | Token for MCP server (enables GitHub context access) |
+| `github-mcp-server-url` | - | *see [action.yml](action.yml)* | MCP server URL |
+| `mcp-servers` | - | - | Additional MCP servers (inline JSON) |
+| `mcp-servers-file` | - | - | Path to MCP servers config file |
 | `prompt` | ⚠️ | - | Inline prompt text |
 | `prompt-file` | ⚠️ | - | Path to prompt file |
-| `model` | ❌ | (default) | Model to use (e.g., `gpt-4`, `claude-3.5-sonnet`) |
-| `output-format` | ❌ | `text` | Format: `text`, `json`, `yaml`, `markdown` |
-| `output-schema` | ❌ | - | Schema for structured output |
-| `output-schema-file` | ❌ | - | Path to schema file |
-| `output-file` | ❌ | - | Save response to file |
-| `cli-version` | ❌ | `latest` | Copilot CLI version |
-| `timeout` | ❌ | `5` | Timeout in minutes (1-30) |
-| `system-prompt` | ❌ | - | Additional system context |
+| `model` | - | - | Model to use (e.g., `gpt-5.2`, `claude-sonnet-4.5`) |
+| `output-format` | - | `text` | Format: `text`, `json`, `yaml`, `markdown` |
+| `output-schema` | - | - | Schema for structured output |
+| `output-schema-file` | - | - | Path to schema file |
+| `output-file` | - | - | Save response to file |
+| `cli-version` | - | `latest` | Copilot CLI version |
+| `timeout` | - | `5` | Timeout in minutes (1-30) |
+| `system-prompt` | - | - | Additional system context |
 
 > ⚠️ Either `prompt` or `prompt-file` must be provided (but not both)
 
