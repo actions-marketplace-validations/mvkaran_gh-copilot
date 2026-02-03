@@ -38,7 +38,7 @@ jobs:
         id: release-notes
         uses: mvkaran/gh-copilot@v1
         with:
-          github-token: ${{ secrets.COPILOT_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
             Generate professional release notes for version ${{ github.ref_name }} based on these commits:
             

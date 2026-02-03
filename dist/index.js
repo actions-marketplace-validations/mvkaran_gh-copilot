@@ -32608,9 +32608,9 @@ class CopilotCLIInstaller {
             const arch = external_os_.arch();
             core.info(`Installing for platform: ${platform}, arch: ${arch}`);
             // Validate version format to prevent command injection attacks
-            // Allows: digits, dots, and optional pre-release suffix (e.g., 1.0.0-beta.1)
-            if (version !== 'latest' && !/^[\d.]+(-[\w.]+)?$/.test(version)) {
-                throw new Error(`Invalid CLI version format: ${version}`);
+            // Allows: proper semver like 1.0.0, 1.2.3, or with pre-release suffix (e.g., 1.0.0-beta.1)
+            if (version !== 'latest' && !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) {
+                throw new Error(`Invalid CLI version format: ${version}. Expected format: X.Y.Z or X.Y.Z-suffix`);
             }
             // Construct npm install arguments using array to prevent shell injection
             // Package name: @github/copilot (official GitHub Copilot CLI package)
@@ -32635,12 +32635,18 @@ class CopilotCLIInstaller {
             if (stderr && !stderr.includes('npm warn')) {
                 core.warning(`CLI installation warnings: ${stderr}`);
             }
-            // Locate the installed CLI executable using 'which' command
+            // Locate the installed CLI executable using platform-appropriate command
+            // 'which' for Unix/macOS, 'where' for Windows
+            const locateCommand = platform === 'win32' ? 'where' : 'which';
             let cliPathResult = '';
-            await exec.exec('which', ['copilot'], {
+            await exec.exec(locateCommand, ['copilot'], {
                 listeners: {
                     stdout: (data) => {
-                        cliPathResult += data.toString().trim();
+                        // On Windows, 'where' may return multiple paths; take the first line
+                        const output = data.toString().trim();
+                        if (!cliPathResult) {
+                            cliPathResult = output.split('\n')[0].trim();
+                        }
                     }
                 },
                 silent: true,
@@ -36814,6 +36820,7 @@ class FormatValidator {
     }
     /**
      * Validates JSON syntax by attempting to parse the content.
+     * Also validates that the result is a meaningful value (object, array, or non-null primitive).
      *
      * @param content - The JSON string to validate
      * @returns ValidationResult indicating if the JSON is valid
@@ -36821,7 +36828,21 @@ class FormatValidator {
     validateJSON(content) {
         try {
             // Try to parse the JSON - will throw if invalid
-            JSON.parse(content);
+            const parsed = JSON.parse(content);
+            // Validate that the parsed result is a meaningful value
+            // Empty strings, null, or undefined are not valid structured responses
+            if (parsed === null) {
+                return {
+                    valid: false,
+                    errors: ['JSON content is null - expected an object or array']
+                };
+            }
+            // For structured output, we typically expect an object or array
+            // Primitives (string, number, boolean) are technically valid JSON but may be unexpected
+            const type = typeof parsed;
+            if (type !== 'object') {
+                core.warning(`JSON response is a ${type} primitive, not an object or array. This may be unexpected.`);
+            }
             core.info('✓ JSON validation passed');
             return { valid: true };
         }
@@ -36899,6 +36920,14 @@ var external_path_ = __nccwpck_require__(6928);
 class GitHubMCPConfigurator {
     /**
      * Generates the mcpServers configuration object for the Copilot session
+     *
+     * Configuration sources are processed in the following order (later sources override earlier ones):
+     * 1. Default GitHub MCP Server (if githubMcpToken is provided)
+     * 2. User-provided file configuration (mcpServersFile)
+     * 3. User-provided inline configuration (mcpServers)
+     *
+     * This means inline config takes precedence over file config, which takes precedence over defaults.
+     *
      * @param options - Configuration options
      * @returns Record of MCP server configurations
      */
@@ -36923,9 +36952,14 @@ class GitHubMCPConfigurator {
             core.info('No GITHUB_MCP_TOKEN provided. Skipping default GitHub MCP server configuration.');
         }
         // 2. User provided config (File)
+        // NOTE: File config is loaded before inline config. If both provide the same server key,
+        // inline config will override the file config entry.
         if (options.mcpServersFile) {
-            // Resolve path relative to GITHUB_WORKSPACE if needed, but usually absolute or relative to cwd works
-            const configPath = external_path_.resolve(options.mcpServersFile);
+            // Resolve path relative to GITHUB_WORKSPACE for proper path handling in Actions
+            const workspaceRoot = process.env.GITHUB_WORKSPACE || process.cwd();
+            const configPath = external_path_.isAbsolute(options.mcpServersFile)
+                ? options.mcpServersFile
+                : external_path_.resolve(workspaceRoot, options.mcpServersFile);
             if (external_fs_.existsSync(configPath)) {
                 try {
                     core.info(`Loading MCP config from ${configPath}`);
@@ -36936,14 +36970,17 @@ class GitHubMCPConfigurator {
                     Object.assign(mcpServersConfig, serversFromFile);
                 }
                 catch (error) {
-                    core.warning(`Failed to load MCP config file: ${error.message}`);
+                    // Fail the action if user explicitly provides a config file that can't be parsed
+                    throw new Error(`Failed to load MCP config file '${configPath}': ${error.message}`);
                 }
             }
             else {
-                core.warning(`MCP config file not found: ${configPath}`);
+                // Fail if user explicitly provides a config file path that doesn't exist
+                throw new Error(`MCP config file not found: ${configPath}`);
             }
         }
         // 3. User provided config (Inline JSON)
+        // NOTE: Inline config is processed last and will override any matching keys from file config.
         if (options.mcpServers) {
             try {
                 const inlineConfig = JSON.parse(options.mcpServers);
@@ -36952,7 +36989,8 @@ class GitHubMCPConfigurator {
                 core.info('Loaded inline MCP configuration');
             }
             catch (error) {
-                core.warning(`Failed to parse inline MCP config: ${error.message}`);
+                // Fail the action if user explicitly provides inline config that can't be parsed
+                throw new Error(`Failed to parse inline MCP config: ${error.message}`);
             }
         }
         return mcpServersConfig;
@@ -36980,6 +37018,9 @@ class GitHubMCPConfigurator {
  * 7. Outputs results and handles errors
  */
 async function run() {
+    // Track client and session for cleanup on error
+    let client = null;
+    let session = null;
     try {
         // ===== Input Collection =====
         // Collect all inputs from the GitHub Actions workflow
@@ -36998,6 +37039,7 @@ async function run() {
         const outputFile = core.getInput('output-file');
         const cliVersion = core.getInput('cli-version') || 'latest';
         const systemPrompt = core.getInput('system-prompt');
+        const timeoutMinutes = parseInt(core.getInput('timeout') || '5', 10);
         core.info('Starting GitHub Copilot Action...');
         core.info(`Output format: ${outputFormat}`);
         if (model) {
@@ -37005,6 +37047,9 @@ async function run() {
         }
         if (outputSchemaText || outputSchemaFile) {
             core.info('Output schema provided for structured response');
+        }
+        if (timeoutMinutes < 1 || timeoutMinutes > 30) {
+            core.warning(`Timeout ${timeoutMinutes} minutes is outside recommended range (1-30). Using provided value.`);
         }
         // ===== Step 1: CLI Installation =====
         // Install the specified version of the Copilot CLI and verify it's accessible
@@ -37033,7 +37078,7 @@ async function run() {
         // ===== Step 4: Copilot Client Initialization =====
         // Initialize the Copilot client with the CLI path and start the connection
         core.info('Initializing Copilot client...');
-        const client = new CopilotClient({
+        client = new CopilotClient({
             cliPath: cliPath,
             githubToken: copilotToken
         });
@@ -37058,12 +37103,12 @@ async function run() {
             sessionOptions.mcpServers = mcpConfig;
             core.info(`MCP servers configured: ${Object.keys(mcpConfig).join(', ')}`);
         }
-        const session = await client.createSession(sessionOptions);
+        session = await client.createSession(sessionOptions);
         core.info('Copilot session created');
         // ===== Step 6: Send Prompt and Collect Response =====
         core.info('Sending prompt to Copilot...');
-        // Timeout for Copilot response (5 minutes should be sufficient for most prompts)
-        const RESPONSE_TIMEOUT_MS = 5 * 60 * 1000;
+        // Timeout for Copilot response (configurable, default 5 minutes)
+        const RESPONSE_TIMEOUT_MS = timeoutMinutes * 60 * 1000;
         const responseEvent = await session.sendAndWait({
             prompt: `USER REQUEST:\n${finalUserPrompt}`
         }, RESPONSE_TIMEOUT_MS);
@@ -37105,6 +37150,19 @@ async function run() {
         // Set error outputs
         core.setOutput('validation-status', 'error');
         core.setOutput('validation-errors', errorMessage);
+        // Cleanup: attempt to stop client if it was started
+        // Note: session and client are captured in the outer scope
+        try {
+            if (session) {
+                await session.destroy();
+            }
+            if (client) {
+                await client.stop();
+            }
+        }
+        catch (cleanupError) {
+            core.warning(`Cleanup error: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+        }
     }
 }
 run();

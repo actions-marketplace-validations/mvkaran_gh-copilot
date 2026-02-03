@@ -18,6 +18,14 @@ export interface MCPOptions {
 export class GitHubMCPConfigurator {
   /**
    * Generates the mcpServers configuration object for the Copilot session
+   * 
+   * Configuration sources are processed in the following order (later sources override earlier ones):
+   * 1. Default GitHub MCP Server (if githubMcpToken is provided)
+   * 2. User-provided file configuration (mcpServersFile)
+   * 3. User-provided inline configuration (mcpServers)
+   * 
+   * This means inline config takes precedence over file config, which takes precedence over defaults.
+   * 
    * @param options - Configuration options
    * @returns Record of MCP server configurations
    */
@@ -43,9 +51,15 @@ export class GitHubMCPConfigurator {
     }
 
     // 2. User provided config (File)
+    // NOTE: File config is loaded before inline config. If both provide the same server key,
+    // inline config will override the file config entry.
     if (options.mcpServersFile) {
-      // Resolve path relative to GITHUB_WORKSPACE if needed, but usually absolute or relative to cwd works
-      const configPath = path.resolve(options.mcpServersFile);
+      // Resolve path relative to GITHUB_WORKSPACE for proper path handling in Actions
+      const workspaceRoot = process.env.GITHUB_WORKSPACE || process.cwd();
+      const configPath = path.isAbsolute(options.mcpServersFile) 
+        ? options.mcpServersFile 
+        : path.resolve(workspaceRoot, options.mcpServersFile);
+      
       if (fs.existsSync(configPath)) {
         try {
           core.info(`Loading MCP config from ${configPath}`);
@@ -56,14 +70,17 @@ export class GitHubMCPConfigurator {
           const serversFromFile = fileConfig.mcpServers || fileConfig;
           Object.assign(mcpServersConfig, serversFromFile);
         } catch (error: any) {
-          core.warning(`Failed to load MCP config file: ${error.message}`);
+          // Fail the action if user explicitly provides a config file that can't be parsed
+          throw new Error(`Failed to load MCP config file '${configPath}': ${error.message}`);
         }
       } else {
-        core.warning(`MCP config file not found: ${configPath}`);
+        // Fail if user explicitly provides a config file path that doesn't exist
+        throw new Error(`MCP config file not found: ${configPath}`);
       }
     }
 
     // 3. User provided config (Inline JSON)
+    // NOTE: Inline config is processed last and will override any matching keys from file config.
     if (options.mcpServers) {
       try {
         const inlineConfig = JSON.parse(options.mcpServers);
@@ -71,7 +88,8 @@ export class GitHubMCPConfigurator {
         Object.assign(mcpServersConfig, serversFromInline);
         core.info('Loaded inline MCP configuration');
       } catch (error: any) {
-        core.warning(`Failed to parse inline MCP config: ${error.message}`);
+        // Fail the action if user explicitly provides inline config that can't be parsed
+        throw new Error(`Failed to parse inline MCP config: ${error.message}`);
       }
     }
 

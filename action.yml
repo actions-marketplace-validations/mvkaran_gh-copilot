@@ -57,6 +57,16 @@ inputs:
     description: 'Path to save the Copilot response to a file'
     required: false
   
+  cli-version:
+    description: 'Version of Copilot CLI to install (e.g., "1.0.0" or "latest")'
+    required: false
+    default: 'latest'
+  
+  timeout:
+    description: 'Timeout in minutes for Copilot response (1-30, default: 5)'
+    required: false
+    default: '5'
+  
   system-prompt:
     description: 'Additional system prompt to provide context to Copilot. Will be combined with the default system prompt'
     required: false
@@ -66,7 +76,7 @@ outputs:
     description: 'The response from Copilot'
   
   validation-status:
-    description: 'Status of output format validation (valid, invalid, skipped)'
+    description: 'Status of output format validation (valid, invalid, error)'
   
   validation-errors:
     description: 'Any validation errors encountered during format validation'

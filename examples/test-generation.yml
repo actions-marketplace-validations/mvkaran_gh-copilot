@@ -28,7 +28,7 @@ jobs:
         id: tests
         uses: mvkaran/gh-copilot@v1
         with:
-          github-token: ${{ secrets.COPILOT_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
             Generate comprehensive test cases for these modified files:
             

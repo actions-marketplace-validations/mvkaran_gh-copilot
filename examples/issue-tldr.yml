@@ -44,7 +44,7 @@ jobs:
         id: tldr
         uses: mvkaran/gh-copilot@v1
         with:
-          github-token: ${{ secrets.COPILOT_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
             Analyze this GitHub issue discussion with ${{ fromJSON(steps.get-comments.outputs.result).count }} comments and create a comprehensive TLDR summary.
             

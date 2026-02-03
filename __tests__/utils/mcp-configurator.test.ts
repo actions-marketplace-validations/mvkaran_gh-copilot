@@ -92,14 +92,27 @@ describe('GitHubMCPConfigurator', () => {
       expect(config['file-server']).toBeDefined();
     });
 
-    it('should warn if config file does not exist', async () => {
+    it('should throw error if config file does not exist', async () => {
       (fs.existsSync as jest.Mock).mockReturnValue(false);
 
-      const config = await configurator.generateConfig({
+      await expect(configurator.generateConfig({
         mcpServersFile: 'non-existent.json'
-      });
+      })).rejects.toThrow('MCP config file not found');
+    });
 
-      expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('MCP config file not found'));
+    it('should throw error if config file cannot be parsed', async () => {
+      (fs.existsSync as jest.Mock).mockReturnValue(true);
+      (fs.readFileSync as jest.Mock).mockReturnValue('invalid json {');
+
+      await expect(configurator.generateConfig({
+        mcpServersFile: 'invalid.json'
+      })).rejects.toThrow('Failed to load MCP config file');
+    });
+
+    it('should throw error if inline config cannot be parsed', async () => {
+      await expect(configurator.generateConfig({
+        mcpServers: 'invalid json {'
+      })).rejects.toThrow('Failed to parse inline MCP config');
     });
   });
 });

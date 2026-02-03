@@ -24,7 +24,7 @@ jobs:
         id: api-docs
         uses: mvkaran/gh-copilot@v1
         with:
-          github-token: ${{ secrets.COPILOT_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
             Analyze the source code in the src/ directory and generate comprehensive API documentation.
             
@@ -44,7 +44,7 @@ jobs:
         id: arch-docs
         uses: mvkaran/gh-copilot@v1
         with:
-          github-token: ${{ secrets.COPILOT_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
             Analyze this codebase and create architecture documentation.
             
@@ -64,7 +64,7 @@ jobs:
         id: contrib-docs
         uses: mvkaran/gh-copilot@v1
         with:
-          github-token: ${{ secrets.COPILOT_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
             Create a comprehensive CONTRIBUTING.md file for this project.
             

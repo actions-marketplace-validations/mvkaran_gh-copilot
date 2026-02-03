@@ -169,7 +169,7 @@ This ensures Copilot returns data in the exact format you need, making parsing a
   id: analyze
   uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Analyze this content..."
     output-format: json
     output-schema: |
@@ -189,7 +189,7 @@ This ensures Copilot returns data in the exact format you need, making parsing a
 ```yaml
 - uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Generate documentation..."
     output-format: markdown
     output-schema: |
@@ -209,7 +209,7 @@ This ensures Copilot returns data in the exact format you need, making parsing a
   id: ai
   uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "..."
     output-format: json
     output-schema: "..."
@@ -328,7 +328,7 @@ system-prompt: |
 
 **Solution**: Use a Personal Access Token with Copilot access:
 ```yaml
-github-token: ${{ secrets.COPILOT_TOKEN }}
+copilot-token: ${{ secrets.COPILOT_TOKEN }}
 ```
 
 ## Contributing

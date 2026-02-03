@@ -56,6 +56,23 @@ describe('FormatValidator', () => {
       
       expect(result.valid).toBe(true);
     });
+
+    it('should invalidate null JSON', () => {
+      const nullJson = 'null';
+      const result = validator.validate(nullJson, 'json');
+      
+      expect(result.valid).toBe(false);
+      expect(result.errors).toBeDefined();
+      expect(result.errors![0]).toContain('null');
+    });
+
+    it('should validate but warn for primitive JSON values', () => {
+      const primitiveJson = '"hello"';
+      const result = validator.validate(primitiveJson, 'json');
+      
+      expect(result.valid).toBe(true);
+      expect(mockCore.warning).toHaveBeenCalledWith(expect.stringContaining('primitive'));
+    });
   });
 
   describe('validate YAML', () => {

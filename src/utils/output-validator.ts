@@ -79,6 +79,7 @@ export class FormatValidator implements OutputValidator {
 
   /**
    * Validates JSON syntax by attempting to parse the content.
+   * Also validates that the result is a meaningful value (object, array, or non-null primitive).
    * 
    * @param content - The JSON string to validate
    * @returns ValidationResult indicating if the JSON is valid
@@ -86,7 +87,24 @@ export class FormatValidator implements OutputValidator {
   private validateJSON(content: string): ValidationResult {
     try {
       // Try to parse the JSON - will throw if invalid
-      JSON.parse(content);
+      const parsed = JSON.parse(content);
+      
+      // Validate that the parsed result is a meaningful value
+      // Empty strings, null, or undefined are not valid structured responses
+      if (parsed === null) {
+        return {
+          valid: false,
+          errors: ['JSON content is null - expected an object or array']
+        };
+      }
+      
+      // For structured output, we typically expect an object or array
+      // Primitives (string, number, boolean) are technically valid JSON but may be unexpected
+      const type = typeof parsed;
+      if (type !== 'object') {
+        core.warning(`JSON response is a ${type} primitive, not an object or array. This may be unexpected.`);
+      }
+      
       core.info('✓ JSON validation passed');
       return { valid: true };
     } catch (error) {

@@ -19,6 +19,10 @@ import { GitHubMCPConfigurator } from './utils/mcp-configurator';
  * 7. Outputs results and handles errors
  */
 async function run(): Promise<void> {
+  // Track client and session for cleanup on error
+  let client: CopilotClient | null = null;
+  let session: Awaited<ReturnType<CopilotClient['createSession']>> | null = null;
+
   try {
     // ===== Input Collection =====
     // Collect all inputs from the GitHub Actions workflow
@@ -39,6 +43,7 @@ async function run(): Promise<void> {
     const outputFile = core.getInput('output-file');
     const cliVersion = core.getInput('cli-version') || 'latest';
     const systemPrompt = core.getInput('system-prompt');
+    const timeoutMinutes = parseInt(core.getInput('timeout') || '5', 10);
 
     core.info('Starting GitHub Copilot Action...');
     core.info(`Output format: ${outputFormat}`);
@@ -47,6 +52,9 @@ async function run(): Promise<void> {
     }
     if (outputSchemaText || outputSchemaFile) {
       core.info('Output schema provided for structured response');
+    }
+    if (timeoutMinutes < 1 || timeoutMinutes > 30) {
+      core.warning(`Timeout ${timeoutMinutes} minutes is outside recommended range (1-30). Using provided value.`);
     }
 
     // ===== Step 1: CLI Installation =====
@@ -80,7 +88,7 @@ async function run(): Promise<void> {
     // ===== Step 4: Copilot Client Initialization =====
     // Initialize the Copilot client with the CLI path and start the connection
     core.info('Initializing Copilot client...');
-    const client = new CopilotClient({
+    client = new CopilotClient({
       cliPath: cliPath,
       githubToken: copilotToken
     });
@@ -110,14 +118,14 @@ async function run(): Promise<void> {
       core.info(`MCP servers configured: ${Object.keys(mcpConfig).join(', ')}`);
     }
 
-    const session = await client.createSession(sessionOptions);
+    session = await client.createSession(sessionOptions);
     core.info('Copilot session created');
 
     // ===== Step 6: Send Prompt and Collect Response =====
     core.info('Sending prompt to Copilot...');
     
-    // Timeout for Copilot response (5 minutes should be sufficient for most prompts)
-    const RESPONSE_TIMEOUT_MS = 5 * 60 * 1000;
+    // Timeout for Copilot response (configurable, default 5 minutes)
+    const RESPONSE_TIMEOUT_MS = timeoutMinutes * 60 * 1000;
 
     const responseEvent = await session.sendAndWait({ 
       prompt: `USER REQUEST:\n${finalUserPrompt}` 
@@ -170,6 +178,19 @@ async function run(): Promise<void> {
     // Set error outputs
     core.setOutput('validation-status', 'error');
     core.setOutput('validation-errors', errorMessage);
+    
+    // Cleanup: attempt to stop client if it was started
+    // Note: session and client are captured in the outer scope
+    try {
+      if (session) {
+        await session.destroy();
+      }
+      if (client) {
+        await client.stop();
+      }
+    } catch (cleanupError) {
+      core.warning(`Cleanup error: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+    }
   }
 }
 

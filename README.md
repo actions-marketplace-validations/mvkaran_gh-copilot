@@ -177,8 +177,9 @@ jobs:
 | `output-schema` | No | - | Schema or structure specification for the output |
 | `output-schema-file` | No | - | Path to a file containing the output schema |
 | `output-file` | No | - | Path to save the Copilot response to a file |
+| `cli-version` | No | `latest` | Version of Copilot CLI to install (e.g., `1.0.0`) |
+| `timeout` | No | `5` | Timeout in minutes for Copilot response (1-30) |
 | `system-prompt` | No | - | Additional system prompt to provide context |
-| `cli-version` | No | `latest` | Version of Copilot CLI to install |
 
 \* Either `prompt` or `prompt-file` must be provided (but not both)
 
@@ -342,7 +343,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ```yaml
 - uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Analyze this issue and suggest appropriate labels and priority"
     output-format: json
     output-schema: |
@@ -358,7 +359,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ```yaml
 - uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Summarize this lengthy issue discussion into a TLDR"
     output-format: markdown
     output-schema: |
@@ -379,7 +380,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ```yaml
 - uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Analyze new files in this PR and suggest CODEOWNERS entries"
     output-format: json
     output-schema: |
@@ -399,7 +400,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ```yaml
 - uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Identify dependencies and conflicts for this PR"
     output-format: json
     output-schema: |
@@ -415,7 +416,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ```yaml
 - uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.GITHUB_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Generate release notes from the commits since the last release"
     output-format: markdown
     output-file: RELEASE_NOTES.md
@@ -426,7 +427,7 @@ The MCP server is configured automatically - you don't need any additional setup
 ```yaml
 - uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.GITHUB_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Create a GitHub Actions workflow for CI/CD with tests and deployment"
     output-format: yaml
     output-file: .github/workflows/ci.yml

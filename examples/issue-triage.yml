@@ -19,7 +19,7 @@ jobs:
         id: triage
         uses: mvkaran/gh-copilot@v1
         with:
-          github-token: ${{ secrets.COPILOT_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
             Analyze this GitHub issue and determine appropriate labels and priority:
             

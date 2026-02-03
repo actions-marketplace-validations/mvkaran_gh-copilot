@@ -75,7 +75,7 @@ jobs:
         id: suggest
         uses: mvkaran/gh-copilot@v1
         with:
-          github-token: ${{ secrets.COPILOT_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: |
             Analyze these new files in a pull request and suggest appropriate code owners:
             

@@ -67,9 +67,9 @@ export class CopilotCLIInstaller implements CLIInstaller {
       core.info(`Installing for platform: ${platform}, arch: ${arch}`);
       
       // Validate version format to prevent command injection attacks
-      // Allows: digits, dots, and optional pre-release suffix (e.g., 1.0.0-beta.1)
-      if (version !== 'latest' && !/^[\d.]+(-[\w.]+)?$/.test(version)) {
-        throw new Error(`Invalid CLI version format: ${version}`);
+      // Allows: proper semver like 1.0.0, 1.2.3, or with pre-release suffix (e.g., 1.0.0-beta.1)
+      if (version !== 'latest' && !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) {
+        throw new Error(`Invalid CLI version format: ${version}. Expected format: X.Y.Z or X.Y.Z-suffix`);
       }
       
       // Construct npm install arguments using array to prevent shell injection
@@ -99,12 +99,19 @@ export class CopilotCLIInstaller implements CLIInstaller {
         core.warning(`CLI installation warnings: ${stderr}`);
       }
 
-      // Locate the installed CLI executable using 'which' command
+      // Locate the installed CLI executable using platform-appropriate command
+      // 'which' for Unix/macOS, 'where' for Windows
+      const locateCommand = platform === 'win32' ? 'where' : 'which';
+      
       let cliPathResult = '';
-      await exec.exec('which', ['copilot'], {
+      await exec.exec(locateCommand, ['copilot'], {
         listeners: {
           stdout: (data: Buffer) => {
-            cliPathResult += data.toString().trim();
+            // On Windows, 'where' may return multiple paths; take the first line
+            const output = data.toString().trim();
+            if (!cliPathResult) {
+              cliPathResult = output.split('\n')[0].trim();
+            }
           }
         },
         silent: true,
