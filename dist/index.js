@@ -37032,7 +37032,7 @@ class GitHubMCPConfigurator {
 
 
 /**
- * Main entry point for the GitHub Copilot CLI Action.
+ * Main entry point for the GitHub Copilot Action.
  *
  * This function orchestrates the entire workflow:
  * 1. Reads and validates inputs from action.yml
@@ -37179,7 +37179,7 @@ async function run() {
         // Step 10: Cleanup
         await session.destroy();
         await client.stop();
-        core.info('✓ Copilot CLI Action completed successfully');
+        core.info('✓ GitHub Copilot Action completed successfully');
         // Force exit to ensure no hanging handles from SDK
         process.exit(0);
     }

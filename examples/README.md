@@ -1,6 +1,6 @@
-# GitHub Copilot CLI Action - Examples
+# GitHub Copilot Action - Examples
 
-This directory contains example workflows demonstrating various GitHub workflow automation use cases for the GitHub Copilot CLI Action.
+This directory contains example workflows demonstrating various GitHub workflow automation use cases for the GitHub Copilot Action.
 
 ## Available Examples
 
