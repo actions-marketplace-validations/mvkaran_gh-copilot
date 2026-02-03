@@ -37143,6 +37143,8 @@ async function run() {
         await session.destroy();
         await client.stop();
         core.info('✓ Copilot CLI Action completed successfully');
+        // Force exit to ensure no hanging handles from SDK
+        process.exit(0);
     }
     catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
@@ -37163,6 +37165,8 @@ async function run() {
         catch (cleanupError) {
             core.warning(`Cleanup error: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
         }
+        // Force exit with error code
+        process.exit(1);
     }
 }
 run();

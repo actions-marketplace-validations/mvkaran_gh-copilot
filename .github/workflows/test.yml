@@ -47,6 +47,15 @@ jobs:
           prompt: "What is 2 + 2? Reply with just the number, nothing else."
           output-format: text
       
+      - name: Show Copilot Response
+        run: |
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "${{ steps.copilot.outputs.response }}"
+          echo "========================================"
+          echo "Validation Status: ${{ steps.copilot.outputs.validation-status }}"
+      
       - name: Verify response
         run: |
           echo "### Basic Text Prompt Test" >> $GITHUB_STEP_SUMMARY
