@@ -2,7 +2,6 @@ import * as core from '@actions/core';
 import * as fs from 'fs';
 import { CopilotClient, type SessionConfig } from '@github/copilot-sdk';
 import { CopilotCLIInstaller } from './utils/cli-installer';
-import { GitHubTokenValidator } from './utils/token-validator';
 import { ActionPromptProcessor } from './utils/prompt-processor';
 import { FormatValidator } from './utils/output-validator';
 import { GitHubMCPConfigurator } from './utils/mcp-configurator';
@@ -12,19 +11,25 @@ import { GitHubMCPConfigurator } from './utils/mcp-configurator';
  * 
  * This function orchestrates the entire workflow:
  * 1. Reads and validates inputs from action.yml
- * 2. Validates GitHub token and Copilot access
- * 3. Installs and verifies the Copilot CLI
- * 4. Configures MCP server for GitHub resource access
- * 5. Processes prompts and schemas
- * 6. Creates a Copilot session and sends the prompt
- * 7. Collects and validates the response
- * 8. Outputs results and handles errors
+ * 2. Installs and verifies the Copilot CLI
+ * 3. Configures MCP server for GitHub resource access
+ * 4. Processes prompts and schemas
+ * 5. Creates a Copilot session and sends the prompt
+ * 6. Collects and validates the response
+ * 7. Outputs results and handles errors
  */
 async function run(): Promise<void> {
   try {
     // ===== Input Collection =====
     // Collect all inputs from the GitHub Actions workflow
-    const githubToken = core.getInput('github-token', { required: true });
+    const copilotToken = core.getInput('copilot-token', { required: true });
+
+    // MCP inputs
+    const githubMcpToken = core.getInput('github-mcp-token');
+    const githubMcpServerUrl = core.getInput('github-mcp-server-url');
+    const mcpServers = core.getInput('mcp-servers');
+    const mcpServersFile = core.getInput('mcp-servers-file');
+
     const promptText = core.getInput('prompt');
     const promptFile = core.getInput('prompt-file');
     const model = core.getInput('model');
@@ -35,7 +40,7 @@ async function run(): Promise<void> {
     const cliVersion = core.getInput('cli-version') || 'latest';
     const systemPrompt = core.getInput('system-prompt');
 
-    core.info('Starting Copilot CLI Action...');
+    core.info('Starting GitHub Copilot Action...');
     core.info(`Output format: ${outputFormat}`);
     if (model) {
       core.info(`Model: ${model}`);
@@ -44,113 +49,88 @@ async function run(): Promise<void> {
       core.info('Output schema provided for structured response');
     }
 
-    // ===== Step 1: Token Validation =====
-    // Validate that the provided GitHub token is valid and has access to GitHub APIs
-    // Copilot-specific access is verified by the SDK during session creation
-    const tokenValidator = new GitHubTokenValidator();
-    await tokenValidator.validateToken(githubToken);
-    await tokenValidator.validateCopilotAccess(githubToken);
-
-    // ===== Step 2: CLI Installation =====
+    // ===== Step 1: CLI Installation =====
     // Install the specified version of the Copilot CLI and verify it's accessible
     const cliInstaller = new CopilotCLIInstaller();
     const cliPath = await cliInstaller.install(cliVersion);
     await cliInstaller.ensureServerRunning();
 
-    // ===== Step 3: MCP Server Configuration =====
+    // ===== Step 2: MCP Server Configuration =====
     // Configure the Model Context Protocol (MCP) server which enables Copilot
     // to access GitHub resources (repos, issues, PRs, etc.) during execution
     const mcpConfigurator = new GitHubMCPConfigurator();
-    await mcpConfigurator.configure({ token: githubToken });
-    const mcpEnvVars = mcpConfigurator.getEnvironmentVariables();
-    
-    // Set environment variables that the Copilot SDK will use to connect to the MCP server
-    for (const [key, value] of Object.entries(mcpEnvVars)) {
-      process.env[key] = value;
-    }
+    const mcpConfig = await mcpConfigurator.generateConfig({
+      githubMcpToken,
+      githubMcpServerUrl,
+      mcpServers,
+      mcpServersFile
+    });
 
-    // ===== Step 4: Prompt and Schema Processing =====
+    // ===== Step 3: Prompt and Schema Processing =====
     // Process the user's prompt (from text or file) and output schema (from text or file)
-    // Build the complete system prompt with format instructions and schema
+    // Build the system prompt (identity + context) and user prompt (query + format instructions)
     const promptProcessor = new ActionPromptProcessor();
     const userPrompt = await promptProcessor.processPrompt(promptText, promptFile);
     const outputSchema = await promptProcessor.processSchema(outputSchemaText, outputSchemaFile);
-    const fullSystemPrompt = promptProcessor.buildSystemPrompt(outputFormat, outputSchema, systemPrompt);
+    
+    // Construct the prompts
+    const finalSystemPrompt = promptProcessor.buildSystemPrompt(systemPrompt);
+    const finalUserPrompt = promptProcessor.buildUserPrompt(userPrompt, outputFormat, outputSchema);
 
-    // ===== Step 5: Copilot Client Initialization =====
+    // ===== Step 4: Copilot Client Initialization =====
     // Initialize the Copilot client with the CLI path and start the connection
     core.info('Initializing Copilot client...');
     const client = new CopilotClient({
-      cliPath: cliPath
+      cliPath: cliPath,
+      githubToken: copilotToken
     });
 
     await client.start();
     core.info('Copilot client started');
 
-    // ===== Step 6: Session Creation =====
-    // Create a Copilot session, optionally specifying a model
+    // ===== Step 5: Session Creation =====
+    // Create a Copilot session, optionally specifying a model and system message
     const sessionOptions: Partial<SessionConfig> = {};
     if (model) {
       sessionOptions.model = model;
+    }
+    
+    // Add system message if constructed
+    // This sets the identity and context for the AI
+    if (finalSystemPrompt) {
+      sessionOptions.systemMessage = {
+        content: finalSystemPrompt
+      };
+      core.info('System prompt configured via systemMessage');
+    }
+    
+    // Add MCP servers to the session configuration
+    if (Object.keys(mcpConfig).length > 0) {
+      sessionOptions.mcpServers = mcpConfig;
+      core.info(`MCP servers configured: ${Object.keys(mcpConfig).join(', ')}`);
     }
 
     const session = await client.createSession(sessionOptions);
     core.info('Copilot session created');
 
-    // ===== Step 7: Send Prompt and Collect Response =====
-    // Set up event handling for the session to collect Copilot's response
-    let response = '';
-    let isComplete = false;
-
+    // ===== Step 6: Send Prompt and Collect Response =====
+    core.info('Sending prompt to Copilot...');
+    
     // Timeout for Copilot response (5 minutes should be sufficient for most prompts)
     const RESPONSE_TIMEOUT_MS = 5 * 60 * 1000;
 
-    const done = new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('Copilot request timed out after 5 minutes'));
-      }, RESPONSE_TIMEOUT_MS);
+    const responseEvent = await session.sendAndWait({ 
+      prompt: `USER REQUEST:\n${finalUserPrompt}` 
+    }, RESPONSE_TIMEOUT_MS);
 
-      session.on((event) => {
-        try {
-          if (event.type === 'assistant.message') {
-            core.debug(`Received message event: ${JSON.stringify(event)}`);
-            if (event.data && event.data.content) {
-              response += event.data.content;
-            }
-          } else if (event.type === 'session.idle') {
-            core.debug('Session idle - response complete');
-            clearTimeout(timeout);
-            isComplete = true;
-            resolve();
-          } else if (event.type === 'session.error') {
-            clearTimeout(timeout);
-            reject(new Error(`Copilot error: ${JSON.stringify(event.data)}`));
-          } else {
-            core.debug(`Received event: ${event.type}`);
-          }
-        } catch (error) {
-          clearTimeout(timeout);
-          reject(error);
-        }
-      });
-    });
-
-    // Send the system prompt and user prompt
-    core.info('Sending prompt to Copilot...');
-    await session.send({ 
-      prompt: `${fullSystemPrompt}\n\nUSER REQUEST:\n${userPrompt}` 
-    });
-
-    // Wait for completion
-    await done;
-
-    if (!response || response.trim().length === 0) {
+    if (!responseEvent || !responseEvent.data || !responseEvent.data.content) {
       throw new Error('No response received from Copilot');
     }
 
+    const response = responseEvent.data.content;
     core.info(`Received response from Copilot (${response.length} characters)`);
 
-    // Step 8: Validate output format
+    // Step 7: Validate output format
     const validator = new FormatValidator();
     const validationResult = validator.validate(response, outputFormat);
 
@@ -167,17 +147,17 @@ async function run(): Promise<void> {
       core.setOutput('validation-errors', '');
     }
 
-    // Step 9: Set outputs
+    // Step 8: Set outputs
     core.setOutput('response', response);
 
-    // Step 10: Save to file if requested
+    // Step 9: Save to file if requested
     if (outputFile) {
       core.info(`Writing response to file: ${outputFile}`);
       fs.writeFileSync(outputFile, response, 'utf-8');
       core.info('Response written to file');
     }
 
-    // Step 11: Cleanup
+    // Step 10: Cleanup
     await session.destroy();
     await client.stop();
 

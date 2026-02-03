@@ -1,9 +1,10 @@
 import { GitHubMCPConfigurator } from '../../src/utils/mcp-configurator';
 import * as core from '@actions/core';
+import * as fs from 'fs';
+import * as path from 'path';
 
 jest.mock('@actions/core');
-
-const mockCore = core as jest.Mocked<typeof core>;
+jest.mock('fs');
 
 describe('GitHubMCPConfigurator', () => {
   let configurator: GitHubMCPConfigurator;
@@ -13,94 +14,92 @@ describe('GitHubMCPConfigurator', () => {
     jest.clearAllMocks();
   });
 
-  describe('configure', () => {
-    it('should configure with token only', async () => {
-      const token = 'test-token-123';
-      
-      await configurator.configure({ token });
-      
-      expect(mockCore.info).toHaveBeenCalledWith('Configuring GitHub MCP server...');
-      expect(mockCore.info).toHaveBeenCalledWith('GitHub MCP server configured for remote access');
-    });
+  describe('generateConfig', () => {
+    it('should generate default GitHub MCP config when token is provided', async () => {
+      const config = await configurator.generateConfig({
+        githubMcpToken: 'test-token'
+      });
 
-    it('should configure with token and server URL', async () => {
-      const token = 'test-token-123';
-      const serverUrl = 'https://custom-mcp-server.example.com';
-      
-      await configurator.configure({ token, serverUrl });
-      
-      expect(mockCore.info).toHaveBeenCalledWith('Configuring GitHub MCP server...');
-    });
-  });
-
-  describe('getEnvironmentVariables', () => {
-    it('should return environment variables with token', async () => {
-      const token = 'test-token-456';
-      
-      await configurator.configure({ token });
-      const envVars = configurator.getEnvironmentVariables();
-      
-      expect(envVars).toEqual({
-        GITHUB_TOKEN: token
+      expect(config).toEqual({
+        'github-mcp-server': {
+          type: 'http',
+          url: 'https://api.githubcopilot.com/mcp/readonly',
+          headers: {
+            'Authorization': 'Bearer test-token',
+            'X-MCP-Toolsets': 'repos,issues,users,pull_requests,code_security,actions',
+            'X-MCP-Host': 'copilot-cli'
+          },
+          tools: ['*']
+        }
       });
     });
 
-    it('should include custom server URL if provided', async () => {
-      const token = 'test-token-789';
-      const serverUrl = 'https://custom-server.com';
-      
-      await configurator.configure({ token, serverUrl });
-      const envVars = configurator.getEnvironmentVariables();
-      
-      expect(envVars).toEqual({
-        GITHUB_TOKEN: token,
-        GITHUB_MCP_SERVER_URL: serverUrl
+    it('should use custom server URL if provided', async () => {
+      const config = await configurator.generateConfig({
+        githubMcpToken: 'test-token',
+        githubMcpServerUrl: 'https://custom-url.com'
       });
+
+      expect(config['github-mcp-server'].url).toBe('https://custom-url.com');
     });
 
-    it('should throw error if called before configure', () => {
-      expect(() => configurator.getEnvironmentVariables())
-        .toThrow('MCP server not configured. Call configure() first.');
+    it('should skip default config if no token is provided', async () => {
+      const config = await configurator.generateConfig({});
+      expect(Object.keys(config)).toHaveLength(0);
+      expect(core.info).toHaveBeenCalledWith(expect.stringContaining('Skipping default GitHub MCP server configuration'));
     });
 
-    it('should allow multiple calls to getEnvironmentVariables', async () => {
-      const token = 'test-token';
-      
-      await configurator.configure({ token });
-      
-      const envVars1 = configurator.getEnvironmentVariables();
-      const envVars2 = configurator.getEnvironmentVariables();
-      
-      expect(envVars1).toEqual(envVars2);
-    });
-  });
+    it('should merge inline JSON config', async () => {
+      const inlineConfig = JSON.stringify({
+        'custom-server': { type: 'stdio', command: 'node', args: ['server.js'] }
+      });
 
-  describe('configuration persistence', () => {
-    it('should maintain configuration across calls', async () => {
-      const token = 'persistent-token';
-      const serverUrl = 'https://persistent-server.com';
-      
-      await configurator.configure({ token, serverUrl });
-      
-      const envVars1 = configurator.getEnvironmentVariables();
-      const envVars2 = configurator.getEnvironmentVariables();
-      
-      expect(envVars1.GITHUB_TOKEN).toBe(token);
-      expect(envVars1.GITHUB_MCP_SERVER_URL).toBe(serverUrl);
-      expect(envVars2).toEqual(envVars1);
+      const config = await configurator.generateConfig({
+        githubMcpToken: 'test-token',
+        mcpServers: inlineConfig
+      });
+
+      expect(config['github-mcp-server']).toBeDefined();
+      expect(config['custom-server']).toBeDefined();
     });
 
-    it('should update configuration on reconfigure', async () => {
-      const token1 = 'token-1';
-      const token2 = 'token-2';
+    it('should handle inline config with mcpServers wrapper', async () => {
+      const inlineConfig = JSON.stringify({
+        mcpServers: {
+            'custom-server': { type: 'http', url: '...' }
+        }
+      });
+
+      const config = await configurator.generateConfig({
+        mcpServers: inlineConfig
+      });
+
+      expect(config['custom-server']).toBeDefined();
+    });
+
+    it('should merge file config', async () => {
+      const mockFileContent = JSON.stringify({
+        'file-server': { type: 'http', url: 'http://file-server' }
+      });
       
-      await configurator.configure({ token: token1 });
-      let envVars = configurator.getEnvironmentVariables();
-      expect(envVars.GITHUB_TOKEN).toBe(token1);
+      (fs.existsSync as jest.Mock).mockReturnValue(true);
+      (fs.readFileSync as jest.Mock).mockReturnValue(mockFileContent);
       
-      await configurator.configure({ token: token2 });
-      envVars = configurator.getEnvironmentVariables();
-      expect(envVars.GITHUB_TOKEN).toBe(token2);
+      const config = await configurator.generateConfig({
+        mcpServersFile: 'config.json'
+      });
+
+      expect(config['file-server']).toBeDefined();
+    });
+
+    it('should warn if config file does not exist', async () => {
+      (fs.existsSync as jest.Mock).mockReturnValue(false);
+
+      const config = await configurator.generateConfig({
+        mcpServersFile: 'non-existent.json'
+      });
+
+      expect(core.warning).toHaveBeenCalledWith(expect.stringContaining('MCP config file not found'));
     });
   });
 });

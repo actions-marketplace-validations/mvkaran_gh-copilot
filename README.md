@@ -1,6 +1,6 @@
 # GitHub Copilot Action
 
-A reusable GitHub Action that enables you to use GitHub Copilot in your CI/CD workflows. Powered by the GitHub Copilot SDK, this action provides flexible prompt handling, model selection, structured output validation, and seamless integration with GitHub resources via the Model Context Protocol (MCP).
+A reusable GitHub Action that enables you to use GitHub Copilot in your CI/CD workflows. Powered by the official [GitHub Copilot SDK](https://github.com/github/copilot-sdk/blob/main/nodejs/README.md), this action provides flexible prompt handling, model selection, structured output validation, and seamless integration with GitHub resources via the Model Context Protocol (MCP).
 
 ## Features
 
@@ -22,7 +22,7 @@ A reusable GitHub Action that enables you to use GitHub Copilot in your CI/CD wo
 - name: Ask Copilot
   uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.GITHUB_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Explain what this repository does in 3 sentences"
     output-format: text
 ```
@@ -33,7 +33,7 @@ A reusable GitHub Action that enables you to use GitHub Copilot in your CI/CD wo
 - name: Generate Documentation
   uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.GITHUB_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt-file: .github/prompts/generate-docs.txt
     output-format: markdown
     output-file: docs/generated.md
@@ -46,7 +46,7 @@ A reusable GitHub Action that enables you to use GitHub Copilot in your CI/CD wo
   uses: mvkaran/gh-copilot@v1
   id: analyze
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Analyze this issue and suggest labels and priority"
     model: gpt-4
     output-format: json
@@ -56,11 +56,6 @@ A reusable GitHub Action that enables you to use GitHub Copilot in your CI/CD wo
         "priority": "high|medium|low",
         "reasoning": "explanation for suggestions"
       }
-
-- name: Process Results
-  if: steps.analyze.outputs.validation-status == 'valid'
-  run: |
-    echo '${{ steps.analyze.outputs.response }}' | jq '.labels[]'
 ```
 
 ### With Output Schema for Structured Data
@@ -71,7 +66,7 @@ The `output-schema` parameter ensures Copilot returns data in your exact require
 - name: Triage Issue
   uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.COPILOT_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: |
       Analyze issue #${{ github.event.issue.number }}
       Title: ${{ github.event.issue.title }}
@@ -91,7 +86,8 @@ The `output-schema` parameter ensures Copilot returns data in your exact require
 - name: Review Pull Request
   uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.GITHUB_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
+    github-mcp-token: ${{ secrets.GITHUB_TOKEN }}
     prompt: |
       Review PR #${{ github.event.pull_request.number }} 
       Title: ${{ github.event.pull_request.title }}
@@ -108,7 +104,7 @@ The `output-schema` parameter ensures Copilot returns data in your exact require
 - name: Generate Code
   uses: mvkaran/gh-copilot@v1
   with:
-    github-token: ${{ secrets.GITHUB_TOKEN }}
+    copilot-token: ${{ secrets.COPILOT_TOKEN }}
     prompt: "Create a TypeScript function to validate email addresses"
     system-prompt: |
       You are a senior TypeScript developer.
@@ -130,6 +126,8 @@ on:
 jobs:
   ai-review:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       
@@ -142,7 +140,8 @@ jobs:
         uses: mvkaran/gh-copilot@v1
         id: review
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          copilot-token: ${{ secrets.COPILOT_TOKEN }}
+          github-mcp-token: ${{ secrets.GITHUB_TOKEN }}
           prompt-file: .github/prompts/review-template.txt
           output-format: markdown
           output-file: review.md
@@ -166,16 +165,61 @@ jobs:
 
 | Input | Required | Default | Description |
 |-------|----------|---------|-------------|
-| `github-token` | Yes | - | GitHub token for accessing Copilot API and GitHub resources. Use `${{ secrets.GITHUB_TOKEN }}` or a PAT with Copilot access |
-| `prompt` | No* | - | The prompt text to send to Copilot. Supports GitHub Actions expressions like `${{ }}` |
-| `prompt-file` | No* | - | Path to a file containing the prompt. Content will be interpolated before sending |
-| `model` | No | (default) | The Copilot model to use (e.g., `gpt-4`, `gpt-3.5-turbo`) |
+| `copilot-token` | Yes | - | GitHub token for accessing Copilot API. Must have `Copilot Requests` permission |
+| `github-mcp-token` | No | - | GitHub token for MCP server access (Read access). If omitted, context access is limited |
+| `github-mcp-server-url` | No | `https://api.githubcopilot.com/mcp/readonly` | URL for the GitHub MCP server |
+| `mcp-servers` | No | - | JSON configuration for additional MCP servers (merged with default) |
+| `mcp-servers-file` | No | - | Path to JSON file containing MCP server configuration |
+| `prompt` | No* | - | The prompt text to send to Copilot. Supports GitHub Actions expressions |
+| `prompt-file` | No* | - | Path to a file containing the prompt. Content will be interpolated |
+| `model` | No | (default) | The Copilot model to use (e.g., `gpt-4`, `claude-3.5-sonnet`) |
 | `output-format` | No | `text` | Expected output format: `text`, `json`, `yaml`, or `markdown` |
-| `output-schema` | No | - | Schema or structure specification for the output. For JSON, provide the expected JSON structure. For YAML, provide the expected YAML structure. This will be included in the prompt to guide Copilot and ensure structured responses |
+| `output-schema` | No | - | Schema or structure specification for the output |
+| `output-schema-file` | No | - | Path to a file containing the output schema |
 | `output-file` | No | - | Path to save the Copilot response to a file |
-| `system-prompt` | No | - | Additional system prompt to provide context. Combined with default system prompt |
+| `system-prompt` | No | - | Additional system prompt to provide context |
+| `cli-version` | No | `latest` | Version of Copilot CLI to install |
 
 \* Either `prompt` or `prompt-file` must be provided (but not both)
+
+### Token Configuration
+
+This action uses three types of tokens that serve distinct purposes:
+
+1.  **`COPILOT_TOKEN`** (Input: `copilot-token`)
+    *   **Purpose**: Authenticates with the GitHub Copilot API to generate responses.
+    *   **Required**: Yes.
+    *   **Generation**: Create a Fine-grained Personal Access Token (PAT).
+    *   **Permissions**: Must have `Copilot Requests` (Read/Write) permission.
+    *   **Note**: The standard GITHUB_TOKEN in workflows cannot currently be granted this permission. The action ensures the `GITHUB_TOKEN` environment variable used by workflows is **NOT** modified or overwritten.
+
+2.  **`GITHUB_MCP_TOKEN`** (Input: `github-mcp-token`)
+    *   **Purpose**: Authenticates with the GitHub MCP server to read repository context (files, issues, PRs).
+    *   **Required**: No (but recommended for context-aware responses).
+    *   **Generation**: Use `${{ secrets.GITHUB_TOKEN }}` or a PAT.
+    *   **Permissions**: Metadata (Read), Contents (Read), Issues (Read), Pull Requests (Read).
+
+3.  **`GITHUB_TOKEN`** (Standard Workflow Token)
+    *   **Purpose**: Used by other steps in your workflow (e.g., checkout, creating comments).
+    *   **Pass to Action**: Passed as `github-mcp-token` if you want Copilot to use it for context gathering.
+
+### Custom MCP Configuration
+
+You can configure additional MCP servers or override the default GitHub MCP server using `mcp-servers` (inline JSON) or `mcp-servers-file`.
+
+Example `mcp-servers-file` (`mcp-settings.json`):
+
+```json
+{
+  "mcpServers": {
+    "my-custom-server": {
+      "type": "http",
+      "url": "https://mcp.example.com",
+      "tools": ["custom_tool"]
+    }
+  }
+}
+```
 
 ## Outputs
 
@@ -257,14 +301,13 @@ If validation fails, the action:
 3. Still outputs the response (allows manual handling)
 4. Logs a warning but doesn't fail the workflow
 
-## System Prompt
+## System Prompt and Prompt Strategy
 
-The action automatically builds a system prompt that includes:
-- Information about the GitHub Actions environment
-- Instructions for the specified output format
-- Any additional context from `system-prompt` input
+The action uses a structured approach to prompting to ensure reliable results:
 
-This ensures Copilot understands it's running in an automated workflow and should follow the specified format.
+1.  **System Prompts**: The action constructs a system prompt (identity & basic rules) + any content from the `system-prompt` input.
+2.  **System Message**: This constructed system prompt is passed to the SDK via the `systemMessage` option when creating a session. The SDK automatically appends this to its own internal system prompts (which handle tool definitions and environment context).
+3.  **User Prompt**: Your `prompt` or `prompt-file` content is combined with the `output-format` instructions and `output-schema`. This ensures the model receives the formatting requirements as part of the immediate task.
 
 ## GitHub MCP Server Integration
 

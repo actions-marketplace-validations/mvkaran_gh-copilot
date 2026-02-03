@@ -1,6 +1,5 @@
 import * as core from '@actions/core';
 import * as exec from '@actions/exec';
-import * as tc from '@actions/tool-cache';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -61,15 +60,6 @@ export class CopilotCLIInstaller implements CLIInstaller {
     core.info(`Installing Copilot CLI version: ${version}`);
 
     try {
-      // Check if CLI is already installed in the tool cache
-      // This speeds up subsequent runs by avoiding re-installation
-      const cachedPath = tc.find('copilot-cli', version);
-      if (cachedPath) {
-        core.info(`Found cached Copilot CLI at ${cachedPath}`);
-        this.cliPath = path.join(cachedPath, 'copilot');
-        return this.cliPath;
-      }
-
       // Determine platform and architecture for installation context
       const platform = os.platform();
       const arch = os.arch();

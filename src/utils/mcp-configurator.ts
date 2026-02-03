@@ -1,108 +1,80 @@
 import * as core from '@actions/core';
+import * as fs from 'fs';
+import * as path from 'path';
 
 /**
- * Configuration for the MCP (Model Context Protocol) server
+ * Configuration for MCP servers
  */
-export interface MCPServerConfig {
-  /** GitHub token for authenticating with GitHub APIs */
-  token: string;
-  /** Optional custom MCP server URL (defaults to GitHub's remote MCP server) */
-  serverUrl?: string;
+export interface MCPOptions {
+  githubMcpToken?: string;
+  githubMcpServerUrl?: string;
+  mcpServers?: string; // Inline JSON string for mcpServers
+  mcpServersFile?: string; // Path to file for mcpServers
 }
 
 /**
- * Interface for MCP server configuration operations
+ * Configures MCP servers for the Copilot session
  */
-export interface MCPConfigurator {
+export class GitHubMCPConfigurator {
   /**
-   * Configures the MCP server with authentication credentials
-   * @param config - Configuration including token and optional server URL
+   * Generates the mcpServers configuration object for the Copilot session
+   * @param options - Configuration options
+   * @returns Record of MCP server configurations
    */
-  configure(config: MCPServerConfig): Promise<void>;
-  
-  /**
-   * Gets environment variables needed for MCP server integration
-   * @returns Record of environment variable names to values
-   */
-  getEnvironmentVariables(): Record<string, string>;
-}
+  async generateConfig(options: MCPOptions): Promise<Record<string, any>> {
+    const mcpServersConfig: Record<string, any> = {};
 
-/**
- * Implementation of MCPConfigurator that sets up GitHub's MCP server integration.
- * 
- * The Model Context Protocol (MCP) server enables Copilot to access GitHub resources
- * such as repositories, issues, pull requests, and other GitHub APIs during
- * execution. This integration allows Copilot to provide context-aware responses
- * based on actual GitHub data.
- * 
- * This class handles:
- * - Storing MCP server configuration
- * - Setting up environment variables for the Copilot SDK
- * - Enabling remote MCP server access with GitHub authentication
- */
-export class GitHubMCPConfigurator implements MCPConfigurator {
-  /** Stored configuration after configure() is called */
-  private config?: MCPServerConfig;
-
-  /**
-   * Configures the GitHub MCP server for use with the Copilot SDK.
-   * 
-   * This method stores the configuration that will be used to set up
-   * environment variables for the Copilot SDK. The SDK will then use
-   * these variables to authenticate with GitHub's remote MCP server,
-   * enabling Copilot to access GitHub resources.
-   * 
-   * The MCP server integration allows Copilot to:
-   * - Read repository files and code
-   * - Query issues and pull requests
-   * - Access GitHub Actions context
-   * - Retrieve metadata about repositories, users, and organizations
-   * 
-   * @param config - Configuration with GitHub token and optional server URL
-   */
-  async configure(config: MCPServerConfig): Promise<void> {
-    core.info('Configuring GitHub MCP server...');
-    
-    // Store configuration for later use when getting environment variables
-    this.config = config;
-    
-    // The GitHub MCP server will use the GITHUB_TOKEN from the environment
-    // The Copilot SDK automatically detects and uses these environment variables
-    // to establish a connection with the remote MCP server
-    
-    core.info('GitHub MCP server configured for remote access');
-  }
-
-  /**
-   * Returns environment variables required for MCP server integration.
-   * 
-   * These environment variables are used by the Copilot SDK to:
-   * 1. Authenticate with GitHub APIs via GITHUB_TOKEN
-   * 2. Optionally connect to a custom MCP server URL
-   * 
-   * The environment variables should be set before initializing the Copilot client
-   * to ensure proper MCP server connectivity.
-   * 
-   * @returns Object mapping environment variable names to their values
-   * @throws Error if configure() has not been called first
-   */
-  getEnvironmentVariables(): Record<string, string> {
-    if (!this.config) {
-      throw new Error('MCP server not configured. Call configure() first.');
+    // 1. Default GitHub MCP Server
+    if (options.githubMcpToken) {
+      const url = options.githubMcpServerUrl || 'https://api.githubcopilot.com/mcp/readonly';
+      mcpServersConfig['github-mcp-server'] = {
+        type: 'http',
+        url: url,
+        headers: {
+          'Authorization': `Bearer ${options.githubMcpToken}`,
+          'X-MCP-Toolsets': 'repos,issues,users,pull_requests,code_security,actions',
+          'X-MCP-Host': 'copilot-cli'
+        },
+        tools: ['*']
+      };
+      core.info(`Configured default GitHub MCP server at ${url}`);
+    } else {
+      core.info('No GITHUB_MCP_TOKEN provided. Skipping default GitHub MCP server configuration.');
     }
 
-    // Set environment variables that the Copilot SDK and MCP server will use
-    const envVars: Record<string, string> = {
-      // GitHub token for API authentication
-      GITHUB_TOKEN: this.config.token,
-    };
-
-    // If a custom server URL is provided, configure it
-    // Otherwise, the SDK uses GitHub's default remote MCP server
-    if (this.config.serverUrl) {
-      envVars.GITHUB_MCP_SERVER_URL = this.config.serverUrl;
+    // 2. User provided config (File)
+    if (options.mcpServersFile) {
+      // Resolve path relative to GITHUB_WORKSPACE if needed, but usually absolute or relative to cwd works
+      const configPath = path.resolve(options.mcpServersFile);
+      if (fs.existsSync(configPath)) {
+        try {
+          core.info(`Loading MCP config from ${configPath}`);
+          const fileContent = fs.readFileSync(configPath, 'utf8');
+          const fileConfig = JSON.parse(fileContent);
+          
+          // Handle both { "mcpServers": { ... } } and direct { "server": { ... } }
+          const serversFromFile = fileConfig.mcpServers || fileConfig;
+          Object.assign(mcpServersConfig, serversFromFile);
+        } catch (error: any) {
+          core.warning(`Failed to load MCP config file: ${error.message}`);
+        }
+      } else {
+        core.warning(`MCP config file not found: ${configPath}`);
+      }
     }
 
-    return envVars;
+    // 3. User provided config (Inline JSON)
+    if (options.mcpServers) {
+      try {
+        const inlineConfig = JSON.parse(options.mcpServers);
+        const serversFromInline = inlineConfig.mcpServers || inlineConfig;
+        Object.assign(mcpServersConfig, serversFromInline);
+        core.info('Loaded inline MCP configuration');
+      } catch (error: any) {
+        core.warning(`Failed to parse inline MCP config: ${error.message}`);
+      }
+    }
+
+    return mcpServersConfig;
   }
 }

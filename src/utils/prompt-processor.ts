@@ -1,6 +1,15 @@
 import * as core from '@actions/core';
 import * as fs from 'fs';
 import * as path from 'path';
+import { 
+  BASE_SYSTEM_PROMPT,
+  JSON_FORMAT_INSTRUCTIONS, 
+  YAML_FORMAT_INSTRUCTIONS, 
+  MARKDOWN_FORMAT_INSTRUCTIONS, 
+  TEXT_FORMAT_INSTRUCTIONS, 
+  SCHEMA_INSTRUCTION_TEMPLATE,
+  ADDITIONAL_CONTEXT_TEMPLATE
+} from '../constants/prompts';
 
 /**
  * Interface for processing prompts and building system prompts
@@ -23,13 +32,20 @@ export interface PromptProcessor {
   processSchema(schemaText?: string, schemaFile?: string): Promise<string | undefined>;
   
   /**
-   * Builds the system prompt with format instructions and schema
-   * @param outputFormat - Desired output format (json, yaml, markdown, text)
-   * @param outputSchema - Optional schema to guide output structure
-   * @param additionalContext - Optional additional system prompt context
+   * Builds the system prompt with identity and additional context
+   * @param additionalContext - Optional additional system prompt context (from user input)
    * @returns The complete system prompt
    */
-  buildSystemPrompt(outputFormat: string, outputSchema?: string, additionalContext?: string): string;
+  buildSystemPrompt(additionalContext?: string): string;
+
+  /**
+   * Builds the final user prompt with original query and format/schema instructions
+   * @param userPrompt - The original user query
+   * @param outputFormat - Desired output format (json, yaml, markdown, text)
+   * @param outputSchema - Optional schema to guide output structure
+   * @returns The augmented user prompt
+   */
+  buildUserPrompt(userPrompt: string, outputFormat: string, outputSchema?: string): string;
 }
 
 /**
@@ -38,8 +54,8 @@ export interface PromptProcessor {
  * This class handles:
  * - Loading prompts from inline text or files
  * - Loading output schemas from inline text or files
- * - Building system prompts with format-specific instructions
- * - Embedding output schemas into system prompts
+ * - Building system prompts (Identity + Context)
+ * - Building user prompts (Query + Format + Schema)
  */
 export class ActionPromptProcessor implements PromptProcessor {
   /**
@@ -137,113 +153,61 @@ export class ActionPromptProcessor implements PromptProcessor {
   }
 
   /**
-   * Builds a comprehensive system prompt with format instructions and schema.
+   * Builds the system prompt with identity and additional context.
    * 
-   * The system prompt includes:
-   * - Base instructions about the GitHub Actions environment
-   * - Format-specific instructions (JSON, YAML, Markdown, or text)
-   * - Output schema (if provided) embedded in format instructions
-   * - Additional context (if provided)
-   * 
-   * @param outputFormat - Desired output format (json, yaml, markdown, text)
-   * @param outputSchema - Optional schema to guide output structure
    * @param additionalContext - Optional additional system prompt context
    * @returns The complete system prompt to send to Copilot
    */
-  buildSystemPrompt(outputFormat: string, outputSchema?: string, additionalContext?: string): string {
+  buildSystemPrompt(additionalContext?: string): string {
     // Base system prompt with general instructions
-    const basePrompt = `You are GitHub Copilot running in a GitHub Actions workflow environment.
+    let fullPrompt = BASE_SYSTEM_PROMPT;
 
-IMPORTANT INSTRUCTIONS:
-1. You are being invoked as part of an automated CI/CD pipeline
-2. Your response will be processed programmatically
-3. Be concise, accurate, and follow the specified output format exactly
-4. Do not include conversational elements or explanations unless specifically requested
-`;
+    // Append additional context if provided
+    if (additionalContext) {
+      fullPrompt += ADDITIONAL_CONTEXT_TEMPLATE.replace('{context}', additionalContext);
+    }
 
+    return fullPrompt;
+  }
+
+  /**
+   * Builds the final user prompt with original query and format/schema instructions.
+   * 
+   * @param userPrompt - The original user query
+   * @param outputFormat - Desired output format (json, yaml, markdown, text)
+   * @param outputSchema - Optional schema to guide output structure
+   * @returns The augmented user prompt
+   */
+  buildUserPrompt(userPrompt: string, outputFormat: string, outputSchema?: string): string {
     let formatInstructions = '';
     
     // Build format-specific instructions based on output format
     switch (outputFormat.toLowerCase()) {
       case 'json':
-        formatInstructions = `
-OUTPUT FORMAT: JSON
-- Your response MUST be valid JSON
-- Do not include markdown code fences or any text outside the JSON
-- Ensure proper escaping of special characters
-- Use proper JSON data types (strings, numbers, booleans, arrays, objects)
-`;
-        // Embed schema if provided for JSON output
-        if (outputSchema) {
-          formatInstructions += `
-REQUIRED JSON STRUCTURE:
-${outputSchema}
-
-Your response must conform exactly to this structure.
-`;
-        }
+        formatInstructions = JSON_FORMAT_INSTRUCTIONS;
         break;
       
       case 'yaml':
-        formatInstructions = `
-OUTPUT FORMAT: YAML
-- Your response MUST be valid YAML
-- Do not include markdown code fences or any text outside the YAML
-- Use proper YAML indentation (2 spaces)
-- Follow YAML syntax strictly
-`;
-        // Embed schema if provided for YAML output
-        if (outputSchema) {
-          formatInstructions += `
-REQUIRED YAML STRUCTURE:
-${outputSchema}
-
-Your response must conform exactly to this structure.
-`;
-        }
+        formatInstructions = YAML_FORMAT_INSTRUCTIONS;
         break;
       
       case 'markdown':
-        formatInstructions = `
-OUTPUT FORMAT: Markdown
-- Your response should be well-formatted Markdown
-- Use appropriate headers, lists, and formatting
-- Ensure links and code blocks are properly formatted
-`;
-        // Embed schema if provided for Markdown output
-        if (outputSchema) {
-          formatInstructions += `
-REQUIRED STRUCTURE:
-${outputSchema}
-`;
-        }
+        formatInstructions = MARKDOWN_FORMAT_INSTRUCTIONS;
         break;
       
       case 'text':
       default:
-        formatInstructions = `
-OUTPUT FORMAT: Plain Text
-- Your response should be clear and well-structured
-- Use appropriate line breaks and formatting for readability
-`;
-        // Embed schema if provided for text output
-        if (outputSchema) {
-          formatInstructions += `
-REQUIRED STRUCTURE:
-${outputSchema}
-`;
-        }
+        formatInstructions = TEXT_FORMAT_INSTRUCTIONS;
         break;
     }
 
-    // Combine base prompt with format instructions
-    let fullPrompt = basePrompt + formatInstructions;
-
-    // Append additional context if provided
-    if (additionalContext) {
-      fullPrompt += `\nADDITIONAL CONTEXT:\n${additionalContext}\n`;
+    // Embed schema if provided
+    if (outputSchema) {
+      formatInstructions += SCHEMA_INSTRUCTION_TEMPLATE.replace('{schema}', outputSchema);
     }
 
-    return fullPrompt;
+    // Combine user prompt with format instructions
+    // We append the instructions to the end to ensure they are fresh in context
+    return `${userPrompt}\n\n${formatInstructions}`;
   }
 }

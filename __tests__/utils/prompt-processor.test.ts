@@ -99,62 +99,49 @@ describe('ActionPromptProcessor', () => {
   });
 
   describe('buildSystemPrompt', () => {
-    it('should build system prompt with JSON format', () => {
-      const result = processor.buildSystemPrompt('json');
+    it('should build basic system prompt', () => {
+      const result = processor.buildSystemPrompt();
       
       expect(result).toContain('GitHub Copilot');
-      expect(result).toContain('OUTPUT FORMAT: JSON');
-      expect(result).toContain('valid JSON');
-    });
-
-    it('should build system prompt with YAML format', () => {
-      const result = processor.buildSystemPrompt('yaml');
-      
-      expect(result).toContain('OUTPUT FORMAT: YAML');
-      expect(result).toContain('valid YAML');
-    });
-
-    it('should build system prompt with Markdown format', () => {
-      const result = processor.buildSystemPrompt('markdown');
-      
-      expect(result).toContain('OUTPUT FORMAT: Markdown');
-      expect(result).toContain('well-formatted Markdown');
-    });
-
-    it('should build system prompt with text format', () => {
-      const result = processor.buildSystemPrompt('text');
-      
-      expect(result).toContain('OUTPUT FORMAT: Plain Text');
-    });
-
-    it('should include schema in JSON format instructions', () => {
-      const schema = '{"name": "string", "value": "number"}';
-      const result = processor.buildSystemPrompt('json', schema);
-      
-      expect(result).toContain('REQUIRED JSON STRUCTURE');
-      expect(result).toContain(schema);
-    });
-
-    it('should include schema in YAML format instructions', () => {
-      const schema = 'name: string\nvalue: number';
-      const result = processor.buildSystemPrompt('yaml', schema);
-      
-      expect(result).toContain('REQUIRED YAML STRUCTURE');
-      expect(result).toContain(schema);
+      expect(result).toContain('IMPORTANT INSTRUCTIONS');
     });
 
     it('should include additional context', () => {
       const context = 'You are an expert developer';
-      const result = processor.buildSystemPrompt('text', undefined, context);
+      const result = processor.buildSystemPrompt(context);
       
+      expect(result).toContain('GitHub Copilot');
       expect(result).toContain('ADDITIONAL CONTEXT');
       expect(result).toContain(context);
     });
+  });
 
-    it('should handle unknown format', () => {
-      const result = processor.buildSystemPrompt('unknown-format');
+  describe('buildUserPrompt', () => {
+    it('should append text format instructions to user prompt', () => {
+      const userPrompt = 'Explain quantum physics';
+      const result = processor.buildUserPrompt(userPrompt, 'text');
       
+      expect(result).toContain(userPrompt);
       expect(result).toContain('OUTPUT FORMAT: Plain Text');
+    });
+
+    it('should append json format instructions to user prompt', () => {
+      const userPrompt = 'List 5 fruits';
+      const result = processor.buildUserPrompt(userPrompt, 'json');
+      
+      expect(result).toContain(userPrompt);
+      expect(result).toContain('OUTPUT FORMAT: JSON');
+    });
+
+    it('should append schema to user prompt', () => {
+      const userPrompt = 'List 5 fruits';
+      const schema = '{ "name": "string" }';
+      const result = processor.buildUserPrompt(userPrompt, 'json', schema);
+      
+      expect(result).toContain(userPrompt);
+      expect(result).toContain('OUTPUT FORMAT: JSON');
+      expect(result).toContain('REQUIRED STRUCTURE');
+      expect(result).toContain(schema);
     });
   });
 });

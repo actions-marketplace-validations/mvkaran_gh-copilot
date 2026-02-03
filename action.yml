@@ -7,9 +7,26 @@ branding:
   color: 'blue'
 
 inputs:
-  github-token:
-    description: 'GitHub token for accessing Copilot API and GitHub resources'
+  copilot-token:
+    description: 'GitHub token with "Copilot Requests" permission for accessing Copilot API'
     required: true
+
+  github-mcp-token:
+    description: 'GitHub token for the GitHub MCP server (Repo/Issues read permissions required). If not provided, GitHub Context access will be limited.'
+    required: false
+  
+  github-mcp-server-url:
+    description: 'URL for the GitHub MCP server'
+    required: false
+    default: 'https://api.githubcopilot.com/mcp/readonly'
+
+  mcp-servers:
+    description: 'JSON configuration for additional MCP servers. Will be merged with the default GitHub MCP configuration.'
+    required: false
+
+  mcp-servers-file:
+    description: 'Path to a JSON file containing MCP server configuration. Will be merged with the default GitHub MCP configuration.'
+    required: false
   
   prompt:
     description: 'The prompt text to send to Copilot. Can include GitHub Actions expressions like ${{ steps.step-id.outputs.output-name }}'
