@@ -78,16 +78,44 @@ export class FormatValidator implements OutputValidator {
   }
 
   /**
+   * Strips markdown code fences from content if present.
+   * Copilot sometimes returns JSON/YAML wrapped in ```json ... ``` or ```yaml ... ```
+   * 
+   * @param content - The content that may contain code fences
+   * @param expectedLang - The expected language hint (json, yaml, etc.)
+   * @returns The content with code fences removed
+   */
+  private stripCodeFences(content: string, expectedLang: string): string {
+    const trimmed = content.trim();
+    
+    // Match code fences with optional language specifier
+    // Handles: ```json, ```yaml, ``` (no language), etc.
+    const codeFenceRegex = /^```(?:\w+)?\s*\n?([\s\S]*?)\n?```$/;
+    const match = trimmed.match(codeFenceRegex);
+    
+    if (match) {
+      core.info(`Stripped markdown code fences from ${expectedLang} response`);
+      return match[1].trim();
+    }
+    
+    return content;
+  }
+
+  /**
    * Validates JSON syntax by attempting to parse the content.
    * Also validates that the result is a meaningful value (object, array, or non-null primitive).
+   * Automatically strips markdown code fences if present.
    * 
    * @param content - The JSON string to validate
    * @returns ValidationResult indicating if the JSON is valid
    */
   private validateJSON(content: string): ValidationResult {
     try {
+      // Strip markdown code fences if present (Copilot sometimes wraps JSON in ```json ... ```)
+      const cleanContent = this.stripCodeFences(content, 'json');
+      
       // Try to parse the JSON - will throw if invalid
-      const parsed = JSON.parse(content);
+      const parsed = JSON.parse(cleanContent);
       
       // Validate that the parsed result is a meaningful value
       // Empty strings, null, or undefined are not valid structured responses
@@ -119,6 +147,7 @@ export class FormatValidator implements OutputValidator {
 
   /**
    * Validates YAML syntax by attempting to parse the content.
+   * Automatically strips markdown code fences if present.
    * 
    * Uses the js-yaml library which provides comprehensive YAML parsing
    * and validation according to YAML 1.2 specification.
@@ -128,8 +157,11 @@ export class FormatValidator implements OutputValidator {
    */
   private validateYAML(content: string): ValidationResult {
     try {
+      // Strip markdown code fences if present (Copilot sometimes wraps YAML in ```yaml ... ```)
+      const cleanContent = this.stripCodeFences(content, 'yaml');
+      
       // Try to parse the YAML - will throw if invalid
-      yaml.load(content);
+      yaml.load(cleanContent);
       core.info('✓ YAML validation passed');
       return { valid: true };
     } catch (error) {

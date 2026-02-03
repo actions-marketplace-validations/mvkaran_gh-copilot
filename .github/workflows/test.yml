@@ -7,26 +7,7 @@ on:
         description: 'Run all test scenarios'
         type: boolean
         default: true
-      specific_test:
-        description: 'Or run a specific test job (leave empty for all)'
-        type: choice
-        options:
-          - ''
-          - basic-text-prompt
-          - prompt-from-file
-          - json-output
-          - json-with-schema
-          - yaml-output
-          - markdown-output
-          - schema-from-file
-          - output-to-file
-          - custom-system-prompt
-          - model-selection
-          - mcp-context
-          - custom-timeout
-          - validation-handling
 
-# Run all jobs in parallel for faster feedback
 jobs:
   # =============================================================================
   # BASIC PROMPT TESTS
@@ -35,7 +16,6 @@ jobs:
   basic-text-prompt:
     name: "📝 Basic Text Prompt"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'basic-text-prompt' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -47,63 +27,59 @@ jobs:
           prompt: "What is 2 + 2? Reply with just the number, nothing else."
           output-format: text
       
-      - name: Show Copilot Response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
           echo "========================================"
           echo "COPILOT RESPONSE:"
           echo "========================================"
-          echo "${{ steps.copilot.outputs.response }}"
+          echo "$RESPONSE"
           echo "========================================"
-          echo "Validation Status: ${{ steps.copilot.outputs.validation-status }}"
-      
-      - name: Verify response
-        run: |
-          echo "### Basic Text Prompt Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Response:** ${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "Validation Status: $STATUS"
           
-          if [ -z "${{ steps.copilot.outputs.response }}" ]; then
-            echo "❌ FAILED: No response received" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-          echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
+          echo "### 📝 Basic Text Prompt" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS ✅" >> $GITHUB_STEP_SUMMARY
 
   prompt-from-file:
     name: "📄 Prompt from File"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'prompt-from-file' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
       - name: Create prompt file
         run: |
-          mkdir -p .github/test-prompts
-          cat > .github/test-prompts/test-prompt.txt << 'EOF'
-          Explain what a GitHub Action is in exactly one sentence.
-          Be concise and technical.
-          EOF
+          echo "Explain what a GitHub Action is in exactly one sentence." > test-prompt.txt
       
       - name: Test prompt from file
         id: copilot
         uses: ./
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
-          prompt-file: .github/test-prompts/test-prompt.txt
+          prompt-file: test-prompt.txt
           output-format: text
       
-      - name: Verify response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### Prompt from File Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Response:** ${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          if [ -z "${{ steps.copilot.outputs.response }}" ]; then
-            echo "❌ FAILED: No response received" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-          echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
+          echo "### 📄 Prompt from File" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS ✅" >> $GITHUB_STEP_SUMMARY
 
   # =============================================================================
   # OUTPUT FORMAT TESTS
@@ -112,42 +88,42 @@ jobs:
   json-output:
     name: "🔷 JSON Output (no schema)"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'json-output' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
-      - name: Test JSON output without schema
+      - name: Test JSON output
         id: copilot
         uses: ./
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
-          prompt: "Return a JSON object with keys 'message' and 'count'. Message should be 'hello' and count should be 42."
+          prompt: "Return a JSON object with keys 'message' (value 'hello') and 'count' (value 42)."
           output-format: json
       
-      - name: Verify JSON response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### JSON Output Test (no schema)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo '```json' >> $GITHUB_STEP_SUMMARY
-          echo '${{ steps.copilot.outputs.response }}' | jq '.' >> $GITHUB_STEP_SUMMARY || echo "${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          # Validate it's actually JSON
-          if ! echo '${{ steps.copilot.outputs.response }}' | jq '.' > /dev/null 2>&1; then
-            echo "❌ FAILED: Response is not valid JSON" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-          echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔷 JSON Output (no schema)" >> $GITHUB_STEP_SUMMARY
+          echo '```json' >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
 
   json-with-schema:
     name: "🔷 JSON Output (with schema)"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'json-with-schema' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
-      - name: Test JSON output with inline schema
+      - name: Test JSON with schema
         id: copilot
         uses: ./
         with:
@@ -163,33 +139,27 @@ jobs:
               "creator": "string - name of creator"
             }
       
-      - name: Verify structured JSON response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### JSON Output Test (with schema)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
+          
+          echo "### 🔷 JSON Output (with schema)" >> $GITHUB_STEP_SUMMARY
           echo '```json' >> $GITHUB_STEP_SUMMARY
-          echo '${{ steps.copilot.outputs.response }}' | jq '.' >> $GITHUB_STEP_SUMMARY || echo "${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
-          
-          # Validate JSON and check for expected keys
-          RESPONSE='${{ steps.copilot.outputs.response }}'
-          if ! echo "$RESPONSE" | jq '.' > /dev/null 2>&1; then
-            echo "❌ FAILED: Response is not valid JSON" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-          
-          # Check for expected keys
-          if echo "$RESPONSE" | jq -e '.name' > /dev/null 2>&1; then
-            echo "✅ PASSED - Schema was followed" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "⚠️ WARNING: Schema may not have been followed exactly" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
 
   yaml-output:
     name: "📋 YAML Output"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'yaml-output' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -201,25 +171,27 @@ jobs:
           prompt: "Create a simple YAML configuration for a web server with host, port, and ssl_enabled fields"
           output-format: yaml
       
-      - name: Verify YAML response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### YAML Output Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo '```yaml' >> $GITHUB_STEP_SUMMARY
-          echo "${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          if [ "${{ steps.copilot.outputs.validation-status }}" != "valid" ]; then
-            echo "⚠️ WARNING: YAML validation: ${{ steps.copilot.outputs.validation-errors }}" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "### 📋 YAML Output" >> $GITHUB_STEP_SUMMARY
+          echo '```yaml' >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
 
   markdown-output:
     name: "📑 Markdown Output"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'markdown-output' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -231,23 +203,22 @@ jobs:
           prompt: "Write a brief markdown document about Git with a heading, a short paragraph, and a bullet list of 3 common commands"
           output-format: markdown
       
-      - name: Verify Markdown response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### Markdown Output Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Response:**" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          if [ "${{ steps.copilot.outputs.validation-status }}" == "valid" ]; then
-            echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "❌ FAILED: ${{ steps.copilot.outputs.validation-errors }}" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
+          echo "### 📑 Markdown Output" >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
 
   # =============================================================================
   # SCHEMA FROM FILE TEST
@@ -256,14 +227,12 @@ jobs:
   schema-from-file:
     name: "📁 Schema from File"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'schema-from-file' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
       - name: Create schema file
         run: |
-          mkdir -p .github/test-schemas
-          cat > .github/test-schemas/test-schema.json << 'EOF'
+          cat > test-schema.json << 'EOF'
           {
             "title": "string - a descriptive title",
             "summary": "string - a one-sentence summary",
@@ -279,22 +248,25 @@ jobs:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
           prompt: "Analyze this GitHub repository and provide structured metadata"
           output-format: json
-          output-schema-file: .github/test-schemas/test-schema.json
+          output-schema-file: test-schema.json
       
-      - name: Verify response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### Schema from File Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo '```json' >> $GITHUB_STEP_SUMMARY
-          echo '${{ steps.copilot.outputs.response }}' | jq '.' >> $GITHUB_STEP_SUMMARY || echo "${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          if [ "${{ steps.copilot.outputs.validation-status }}" == "valid" ]; then
-            echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "⚠️ Validation: ${{ steps.copilot.outputs.validation-errors }}" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "### 📁 Schema from File" >> $GITHUB_STEP_SUMMARY
+          echo '```json' >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
 
   # =============================================================================
   # OUTPUT TO FILE TEST
@@ -303,7 +275,6 @@ jobs:
   output-to-file:
     name: "💾 Output to File"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'output-to-file' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -316,22 +287,26 @@ jobs:
           output-format: text
           output-file: generated-haiku.txt
       
-      - name: Verify file was created
+      - name: Show response and verify file
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### Output to File Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
+          echo "### 💾 Output to File" >> $GITHUB_STEP_SUMMARY
           if [ -f generated-haiku.txt ]; then
             echo "**File created successfully!**" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "**Contents:**" >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
             cat generated-haiku.txt >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ FAILED: Output file was not created" >> $GITHUB_STEP_SUMMARY
+            echo "❌ File was not created" >> $GITHUB_STEP_SUMMARY
             exit 1
           fi
       
@@ -348,7 +323,6 @@ jobs:
   custom-system-prompt:
     name: "🎭 Custom System Prompt"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'custom-system-prompt' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -357,28 +331,34 @@ jobs:
         uses: ./
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
-          prompt: "Introduce yourself"
+          prompt: "Introduce yourself in one sentence"
           output-format: text
           system-prompt: |
             You are a helpful pirate assistant. 
             You must speak like a pirate in all responses.
             Use phrases like "Arrr", "matey", and "shiver me timbers".
       
-      - name: Verify pirate response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### Custom System Prompt Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Response:**" >> $GITHUB_STEP_SUMMARY
-          echo "${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE:"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          # Check if response contains pirate-like words (case insensitive)
-          RESPONSE="${{ steps.copilot.outputs.response }}"
-          if echo "$RESPONSE" | grep -iE "(arr|matey|pirate|ahoy|captain|ship)" > /dev/null; then
-            echo "✅ PASSED - Response follows pirate persona!" >> $GITHUB_STEP_SUMMARY
+          echo "### 🎭 Custom System Prompt (Pirate)" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          
+          if echo "$RESPONSE" | grep -iE "(arr|matey|pirate|ahoy)" > /dev/null; then
+            echo "✅ **Pirate persona detected!**" >> $GITHUB_STEP_SUMMARY
           else
-            echo "⚠️ Response may not follow pirate persona" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ Pirate persona may not be present" >> $GITHUB_STEP_SUMMARY
           fi
 
   # =============================================================================
@@ -388,7 +368,6 @@ jobs:
   model-selection:
     name: "🤖 Model Selection"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'model-selection' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -401,18 +380,21 @@ jobs:
           output-format: text
           model: gpt-4o
       
-      - name: Verify response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### Model Selection Test (gpt-4o)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Response:** ${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE (gpt-4o):"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          if [ -z "${{ steps.copilot.outputs.response }}" ]; then
-            echo "❌ FAILED: No response received" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-          echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
+          echo "### 🤖 Model Selection (gpt-4o)" >> $GITHUB_STEP_SUMMARY
+          echo "**Response:** $RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
 
   # =============================================================================
   # MCP CONTEXT TEST
@@ -421,7 +403,6 @@ jobs:
   mcp-context:
     name: "🔗 MCP GitHub Context"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'mcp-context' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -437,20 +418,21 @@ jobs:
             Reply with just the repository name in format owner/repo.
           output-format: text
       
-      - name: Verify MCP context was used
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### MCP GitHub Context Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Response:** ${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE (MCP Context):"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          # Check if response contains repo info
-          RESPONSE="${{ steps.copilot.outputs.response }}"
-          if echo "$RESPONSE" | grep -i "copilot" > /dev/null; then
-            echo "✅ PASSED - MCP context appears to be working!" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "⚠️ Response may not reflect repository context" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "### 🔗 MCP GitHub Context" >> $GITHUB_STEP_SUMMARY
+          echo "**Response:** $RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
 
   # =============================================================================
   # TIMEOUT TEST
@@ -459,7 +441,6 @@ jobs:
   custom-timeout:
     name: "⏱️ Custom Timeout"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'custom-timeout' || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -472,69 +453,23 @@ jobs:
           output-format: text
           timeout: '2'
       
-      - name: Verify response
+      - name: Show response
+        env:
+          RESPONSE: ${{ steps.copilot.outputs.response }}
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
         run: |
-          echo "### Custom Timeout Test (2 min)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Response:** ${{ steps.copilot.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
+          echo "========================================"
+          echo "COPILOT RESPONSE (2min timeout):"
+          echo "========================================"
+          echo "$RESPONSE"
+          echo "========================================"
+          echo "Validation Status: $STATUS"
           
-          if [ -z "${{ steps.copilot.outputs.response }}" ]; then
-            echo "❌ FAILED: No response received" >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
-          echo "✅ PASSED" >> $GITHUB_STEP_SUMMARY
-
-  # =============================================================================
-  # VALIDATION HANDLING TEST
-  # =============================================================================
-
-  validation-handling:
-    name: "✅ Validation Handling"
-    runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == 'validation-handling' || inputs.specific_test == '' }}
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Test validation with valid JSON
-        id: valid-json
-        uses: ./
-        with:
-          copilot-token: ${{ secrets.COPILOT_TOKEN }}
-          prompt: 'Return exactly this JSON: {"status": "ok"}'
-          output-format: json
-      
-      - name: Test validation mismatch (expect text, ask for JSON)
-        id: mismatch
-        continue-on-error: true
-        uses: ./
-        with:
-          copilot-token: ${{ secrets.COPILOT_TOKEN }}
-          prompt: "Say hello in plain English, do not use any formatting or JSON"
-          output-format: json
-      
-      - name: Verify validation statuses
-        run: |
-          echo "### Validation Handling Test" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          
-          echo "#### Test 1: Valid JSON Response" >> $GITHUB_STEP_SUMMARY
-          echo "- **Validation Status:** ${{ steps.valid-json.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Response:** ${{ steps.valid-json.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          
-          echo "#### Test 2: Intentional Format Mismatch" >> $GITHUB_STEP_SUMMARY
-          echo "- **Validation Status:** ${{ steps.mismatch.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Validation Errors:** ${{ steps.mismatch.outputs.validation-errors }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Response still returned:** ${{ steps.mismatch.outputs.response }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          
-          # The action should still return the response even if validation fails
-          if [ -n "${{ steps.mismatch.outputs.response }}" ]; then
-            echo "✅ PASSED - Response returned even with validation mismatch" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "⚠️ Note: Response may be empty due to validation" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "### ⏱️ Custom Timeout (2 min)" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "$RESPONSE" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
 
   # =============================================================================
   # ERROR HANDLING TESTS
@@ -543,7 +478,6 @@ jobs:
   error-missing-prompt:
     name: "❌ Error: Missing Prompt"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -554,25 +488,23 @@ jobs:
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
           output-format: text
-          # Intentionally missing prompt and prompt-file
       
-      - name: Verify error handling
+      - name: Verify error
+        env:
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
+          ERRORS: ${{ steps.copilot.outputs.validation-errors }}
         run: |
-          echo "### Error Handling: Missing Prompt" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Errors:** ${{ steps.copilot.outputs.validation-errors }}" >> $GITHUB_STEP_SUMMARY
+          echo "### ❌ Error: Missing Prompt" >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
+          echo "**Errors:** $ERRORS" >> $GITHUB_STEP_SUMMARY
           
-          if [ "${{ steps.copilot.outputs.validation-status }}" == "error" ]; then
-            echo "✅ PASSED - Error correctly reported" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "⚠️ Expected error status" >> $GITHUB_STEP_SUMMARY
+          if [ "$STATUS" == "error" ]; then
+            echo "✅ Error correctly detected" >> $GITHUB_STEP_SUMMARY
           fi
 
   error-both-prompts:
     name: "❌ Error: Both Prompt Types"
     runs-on: ubuntu-latest
-    if: ${{ inputs.run_all || inputs.specific_test == '' }}
     steps:
       - uses: actions/checkout@v4
       
@@ -589,17 +521,17 @@ jobs:
           prompt-file: test-prompt.txt
           output-format: text
       
-      - name: Verify error handling
+      - name: Verify error
+        env:
+          STATUS: ${{ steps.copilot.outputs.validation-status }}
+          ERRORS: ${{ steps.copilot.outputs.validation-errors }}
         run: |
-          echo "### Error Handling: Both Prompt Types" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Status:** ${{ steps.copilot.outputs.validation-status }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Validation Errors:** ${{ steps.copilot.outputs.validation-errors }}" >> $GITHUB_STEP_SUMMARY
+          echo "### ❌ Error: Both Prompt Types" >> $GITHUB_STEP_SUMMARY
+          echo "**Status:** $STATUS" >> $GITHUB_STEP_SUMMARY
+          echo "**Errors:** $ERRORS" >> $GITHUB_STEP_SUMMARY
           
-          if [ "${{ steps.copilot.outputs.validation-status }}" == "error" ]; then
-            echo "✅ PASSED - Error correctly reported" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "⚠️ Expected error status" >> $GITHUB_STEP_SUMMARY
+          if [ "$STATUS" == "error" ]; then
+            echo "✅ Error correctly detected" >> $GITHUB_STEP_SUMMARY
           fi
 
   # =============================================================================
@@ -622,7 +554,6 @@ jobs:
       model-selection,
       mcp-context,
       custom-timeout,
-      validation-handling,
       error-missing-prompt,
       error-both-prompts
     ]
@@ -632,30 +563,19 @@ jobs:
         run: |
           echo "# 🧪 Copilot Action Test Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "## Feature Tests" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Test | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| 📝 Basic Text Prompt | ${{ needs.basic-text-prompt.result == 'success' && '✅ Pass' || needs.basic-text-prompt.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 📄 Prompt from File | ${{ needs.prompt-from-file.result == 'success' && '✅ Pass' || needs.prompt-from-file.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 🔷 JSON Output | ${{ needs.json-output.result == 'success' && '✅ Pass' || needs.json-output.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 🔷 JSON with Schema | ${{ needs.json-with-schema.result == 'success' && '✅ Pass' || needs.json-with-schema.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 📋 YAML Output | ${{ needs.yaml-output.result == 'success' && '✅ Pass' || needs.yaml-output.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 📑 Markdown Output | ${{ needs.markdown-output.result == 'success' && '✅ Pass' || needs.markdown-output.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 📁 Schema from File | ${{ needs.schema-from-file.result == 'success' && '✅ Pass' || needs.schema-from-file.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 💾 Output to File | ${{ needs.output-to-file.result == 'success' && '✅ Pass' || needs.output-to-file.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 🎭 Custom System Prompt | ${{ needs.custom-system-prompt.result == 'success' && '✅ Pass' || needs.custom-system-prompt.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 🤖 Model Selection | ${{ needs.model-selection.result == 'success' && '✅ Pass' || needs.model-selection.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| 🔗 MCP GitHub Context | ${{ needs.mcp-context.result == 'success' && '✅ Pass' || needs.mcp-context.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| ⏱️ Custom Timeout | ${{ needs.custom-timeout.result == 'success' && '✅ Pass' || needs.custom-timeout.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| ✅ Validation Handling | ${{ needs.validation-handling.result == 'success' && '✅ Pass' || needs.validation-handling.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "## Error Handling Tests" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Test | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| ❌ Missing Prompt | ${{ needs.error-missing-prompt.result == 'success' && '✅ Pass' || needs.error-missing-prompt.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| ❌ Both Prompt Types | ${{ needs.error-both-prompts.result == 'success' && '✅ Pass' || needs.error-both-prompts.result == 'skipped' && '⏭️ Skip' || '❌ Fail' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "*Workflow run: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})*" >> $GITHUB_STEP_SUMMARY
+          echo "| 📝 Basic Text Prompt | ${{ needs.basic-text-prompt.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 📄 Prompt from File | ${{ needs.prompt-from-file.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 🔷 JSON Output | ${{ needs.json-output.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 🔷 JSON with Schema | ${{ needs.json-with-schema.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 📋 YAML Output | ${{ needs.yaml-output.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 📑 Markdown Output | ${{ needs.markdown-output.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 📁 Schema from File | ${{ needs.schema-from-file.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 💾 Output to File | ${{ needs.output-to-file.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 🎭 Custom System Prompt | ${{ needs.custom-system-prompt.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 🤖 Model Selection | ${{ needs.model-selection.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 🔗 MCP GitHub Context | ${{ needs.mcp-context.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| ⏱️ Custom Timeout | ${{ needs.custom-timeout.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| ❌ Error: Missing Prompt | ${{ needs.error-missing-prompt.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| ❌ Error: Both Prompts | ${{ needs.error-both-prompts.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY

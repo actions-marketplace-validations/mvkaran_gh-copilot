@@ -135,8 +135,20 @@ async function run(): Promise<void> {
       throw new Error('No response received from Copilot');
     }
 
-    const response = responseEvent.data.content;
+    let response = responseEvent.data.content;
     core.info(`Received response from Copilot (${response.length} characters)`);
+
+    // Strip markdown code fences if present (for JSON/YAML formats)
+    // Copilot sometimes wraps responses in ```json ... ``` or ```yaml ... ```
+    if (outputFormat === 'json' || outputFormat === 'yaml') {
+      const codeFenceRegex = /^```(?:\w+)?\s*\n?([\s\S]*?)\n?```$/;
+      const trimmed = response.trim();
+      const match = trimmed.match(codeFenceRegex);
+      if (match) {
+        response = match[1].trim();
+        core.info('Stripped markdown code fences from response');
+      }
+    }
 
     // Step 7: Validate output format
     const validator = new FormatValidator();
