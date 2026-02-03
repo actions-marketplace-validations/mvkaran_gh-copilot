@@ -517,6 +517,8 @@ MIT
 
 Contributions are welcome! Please open an issue or submit a pull request.
 
+For details on how this action works internally, see [IMPLEMENTATION.md](IMPLEMENTATION.md).
+
 ## Support
 
 For issues and questions:

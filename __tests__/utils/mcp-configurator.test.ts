@@ -1,3 +1,18 @@
+/**
+ * Unit tests for GitHubMCPConfigurator
+ * 
+ * This test suite verifies MCP (Model Context Protocol) server configuration:
+ * - Default GitHub MCP server setup with authentication headers
+ * - Custom MCP server URL configuration
+ * - Inline JSON configuration parsing and merging
+ * - File-based configuration loading and merging
+ * - Configuration priority (inline > file > defaults)
+ * - Error handling for invalid configurations
+ * 
+ * The MCP configurator enables Copilot to access GitHub resources (repos, issues,
+ * pull requests) during workflow execution.
+ */
+
 import { GitHubMCPConfigurator } from '../../src/utils/mcp-configurator';
 import * as core from '@actions/core';
 import * as fs from 'fs';

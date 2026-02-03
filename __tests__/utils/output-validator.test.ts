@@ -1,3 +1,18 @@
+/**
+ * Unit tests for FormatValidator
+ * 
+ * This test suite verifies output format validation for Copilot responses:
+ * - JSON validation: syntax, null handling, primitive warnings
+ * - YAML validation: syntax, nested structures
+ * - Markdown validation: non-empty content checks
+ * - Text validation: always valid (no restrictions)
+ * - Custom format validation: basic non-empty checks
+ * - Logging behavior during validation
+ * 
+ * The validator ensures Copilot's response conforms to the expected format
+ * before the workflow processes it, preventing downstream errors.
+ */
+
 import { FormatValidator } from '../../src/utils/output-validator';
 import * as core from '@actions/core';
 import * as yaml from 'js-yaml';

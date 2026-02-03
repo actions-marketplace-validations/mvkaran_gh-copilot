@@ -32702,6 +32702,25 @@ class CopilotCLIInstaller {
 
 ;// CONCATENATED MODULE: ./src/constants/prompts.ts
 /**
+ * Prompt templates and format instructions for the Copilot Action.
+ *
+ * This module centralizes all prompt-related constants used throughout the action.
+ * Prompts are structured in two categories:
+ *
+ * 1. SYSTEM PROMPTS: Set the identity and operational context for Copilot
+ *    - BASE_SYSTEM_PROMPT: Core identity and CI/CD context rules
+ *    - ADDITIONAL_CONTEXT_TEMPLATE: Placeholder for user-provided context
+ *
+ * 2. FORMAT INSTRUCTIONS: Appended to user prompts to guide output format
+ *    - JSON_FORMAT_INSTRUCTIONS: For structured JSON responses
+ *    - YAML_FORMAT_INSTRUCTIONS: For YAML configuration/data responses
+ *    - MARKDOWN_FORMAT_INSTRUCTIONS: For documentation-style responses
+ *    - TEXT_FORMAT_INSTRUCTIONS: For plain text responses
+ *    - SCHEMA_INSTRUCTION_TEMPLATE: For embedding output schemas
+ *
+ * @module constants/prompts
+ */
+/**
  * Base instructions for the Copilot AI
  * These instructions establish the identity/role and general operational rules.
  */

@@ -1,3 +1,18 @@
+/**
+ * Unit tests for ActionPromptProcessor
+ * 
+ * This test suite verifies prompt and schema processing functionality:
+ * - Inline prompt text processing
+ * - File-based prompt loading
+ * - Exclusivity validation (cannot use both prompt and prompt-file)
+ * - Output schema processing (inline and file-based)
+ * - System prompt construction with base instructions and additional context
+ * - User prompt augmentation with format instructions and schemas
+ * 
+ * The prompt processor handles the transformation of user inputs into
+ * properly formatted prompts for the Copilot SDK.
+ */
+
 import { ActionPromptProcessor } from '../../src/utils/prompt-processor';
 import * as fs from 'fs';
 import * as core from '@actions/core';

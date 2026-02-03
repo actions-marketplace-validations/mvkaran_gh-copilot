@@ -1,3 +1,17 @@
+/**
+ * Unit tests for CopilotCLIInstaller
+ * 
+ * This test suite verifies the CLI installation and management functionality:
+ * - Version validation (semver format, pre-release suffixes)
+ * - npm package installation (@github/copilot)
+ * - Cross-platform CLI discovery (Unix 'which' vs Windows 'where')
+ * - Server readiness verification
+ * - Error handling for installation failures
+ * 
+ * Tests use mocked @actions/exec to simulate command execution without
+ * actually running npm or system commands.
+ */
+
 import { CopilotCLIInstaller } from '../../src/utils/cli-installer';
 import * as core from '@actions/core';
 import * as exec from '@actions/exec';
