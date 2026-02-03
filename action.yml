@@ -29,7 +29,7 @@ inputs:
     required: false
   
   prompt:
-    description: 'The prompt text to send to Copilot. Can include GitHub Actions expressions like ${{ steps.step-id.outputs.output-name }}'
+    description: 'The prompt text to send to Copilot. Supports GitHub Actions expressions for dynamic content.'
     required: false
   
   prompt-file:
