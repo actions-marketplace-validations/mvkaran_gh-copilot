@@ -421,7 +421,7 @@ jobs:
         uses: ./
         with:
           copilot-token: ${{ secrets.COPILOT_TOKEN }}
-          github-mcp-token: ${{ secrets.GITHUB_MCP_TOKEN }}
+          github-mcp-token: ${{ secrets.GH_MCP_TOKEN }}
           prompt: |
             You have access to GitHub context via MCP.
             What is the name of the repository you are analyzing?
