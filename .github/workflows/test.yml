@@ -17,7 +17,7 @@ jobs:
     name: "📝 Basic Text Prompt"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test inline text prompt
         id: copilot
@@ -49,7 +49,7 @@ jobs:
     name: "📄 Prompt from File"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Create prompt file
         run: |
@@ -89,7 +89,7 @@ jobs:
     name: "🔷 JSON Output (no schema)"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test JSON output
         id: copilot
@@ -121,7 +121,7 @@ jobs:
     name: "🔷 JSON Output (with schema)"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test JSON with schema
         id: copilot
@@ -161,7 +161,7 @@ jobs:
     name: "📋 YAML Output"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test YAML output
         id: copilot
@@ -193,7 +193,7 @@ jobs:
     name: "📑 Markdown Output"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test Markdown output
         id: copilot
@@ -228,7 +228,7 @@ jobs:
     name: "📁 Schema from File"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Create schema file
         run: |
@@ -276,7 +276,7 @@ jobs:
     name: "💾 Output to File"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test output to file
         id: copilot
@@ -324,7 +324,7 @@ jobs:
     name: "🎭 Custom System Prompt"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test custom system prompt
         id: copilot
@@ -369,7 +369,7 @@ jobs:
     name: "🤖 Model Selection"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test with specific model
         id: copilot
@@ -404,7 +404,7 @@ jobs:
     name: "🔗 MCP GitHub Context"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test with GitHub MCP context
         id: copilot
@@ -442,7 +442,7 @@ jobs:
     name: "⏱️ Custom Timeout"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test with custom timeout
         id: copilot
@@ -479,7 +479,7 @@ jobs:
     name: "❌ Error: Missing Prompt"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Test missing prompt (should fail)
         id: copilot
@@ -506,7 +506,7 @@ jobs:
     name: "❌ Error: Both Prompt Types"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.0.2
       
       - name: Create prompt file
         run: echo "test" > test-prompt.txt
